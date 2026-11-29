@@ -824,6 +824,7 @@ export default async function (pi: ExtensionAPI) {
   assert.equal(guarded.extension.tools.size, 0, 'child cannot register delegation tool');
   delete process.env.PI_SUBAGENT;
   assert.equal(parent.state.warnings.length, 0);
+  execFileSync(process.execPath, [join(directory, 'physical-model.test.mjs')], { stdio: 'inherit' });
   console.log('subagent checks passed: physical/inherited models, web loading and capability persistence, optional Context absence (external SDK/SQLite integration reported separately), selected MCP connection/tools/resources and personal-only policy (optional, blocked calls, fail-closed loading), parallel limits, context reuse, reporting/retries, failures, approvals, Unicode, no assignment deadline, ownership, cleanup, widget isolation, read-only /subagents picker/live streaming, scroll/follow/expansion, saved pre-compaction branch history, and transcript lifecycle/error isolation');
 } finally {
   for (const item of instances) await item.emit({ type: 'session_shutdown', reason: 'quit' });

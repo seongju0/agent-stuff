@@ -8,7 +8,7 @@ harness config at the checkout. There is no installer or automatic sync.
 ## Layout
 
 - [`core/`](core/) — Harness-agnostic skills ([`core/skills/`](core/skills/)) and base rules ([`core/AGENTS.md`](core/AGENTS.md)).
-- [`pi/`](pi/) — Pi-specific extensions ([`pi/extensions/`](pi/extensions/)), Pi-only skills ([`pi/skills/`](pi/skills/)) and example preferences ([`pi/settings.base.json`](pi/settings.base.json)).
+- [`pi/`](pi/) — Pi-specific extensions ([`pi/extensions/`](pi/extensions/)) and example preferences ([`pi/settings.base.json`](pi/settings.base.json)).
 
 For another harness, start with a real feature: extract reusable logic into
 `core/`, keep harness APIs in separate adapters, and add a directory such as
@@ -46,7 +46,6 @@ instructions rather than replacing existing rules.
 
 Copy whole feature directories into the matching Pi resource directory:
 
-- `pi/skills/<skill>/` → `<agent-dir>/skills/<skill>/`
 - `pi/extensions/<feature>/` → `<agent-dir>/extensions/<feature>/`
 - Required shared `pi/extensions/lib/` files → `<agent-dir>/extensions/lib/`
 
@@ -115,7 +114,7 @@ browser sessions require an explicit user request; keep account-specific profile
 choices in local guidance, not this portable catalog. CLI-served guides are not
 separate harness skill installations.
 
-## Pi extensions (`pi/extensions/`) and Pi-only skills (`pi/skills/`)
+## Pi extensions (`pi/extensions/`)
 
 | Extension | Purpose |
 | --- | --- |
@@ -127,12 +126,7 @@ separate harness skill installations.
 | [task](pi/extensions/task/README.md) | Standalone session-local task board (`task` / `/task`); requires sibling `extensions/lib/status-style.ts` |
 | [view](pi/extensions/view/README.md) | Open paths in your editor; defaults to Zed |
 | [web-search](pi/extensions/web-search/README.md) | Native Anthropic/OpenAI public search |
-| [rex-session](pi/extensions/rex-session/README.md) | Current Rex integration: independent Pi tabs, explicit research workers and session-bound reports |
 | [subagent](pi/extensions/subagent/README.md) | Parent-owned background workers and selected MCP capabilities |
-
-| Pi-only skill | Purpose |
-| --- | --- |
-| [handoff](pi/skills/handoff/SKILL.md) | Transfer work to an independent Pi session in Rex |
 
 The standalone `task/` extension keeps session-local task JSON separate from
 Context; copying source does not migrate data. Subagents require sibling
@@ -145,17 +139,9 @@ linked READMEs for required shared files and external tools.
 Native `subagent` is the default for parent-owned coding, review and research.
 Use the external Rex app/CLI and upstream `rex` skill for terminal/session handling;
 fresh independent Pi sessions require an explicit request or required workflow.
-The `rex-session` extension requires interactive Pi inside an existing local Rex
-session (`REX_BLOCK`), `rex` on PATH, and sibling `lib/models.ts` and
-`lib/pi-invocation.ts`. Copy its whole directory and these shared files; external
-Rex installation and service management remain with their owner. If Rex is
+This catalog does not provide an independent Pi session launcher. External Rex
+installation and service management remain with their owner. If Rex is
 unavailable, report the blocker rather than substituting another terminal launcher.
-
-`rex_new_session` supports independent handoffs. Explicit `rex_research_start`,
-`rex_research_report` and `rex_research_guide` tools remain available without a
-catalog research skill or skill prerequisite. Rex worker tabs persist after the
-parent exits; report mailboxes belong to the original parent Pi conversation,
-not a new or forked session.
 
 ## Updates
 

@@ -181,12 +181,6 @@ duplicate summary. Stopped conversations can reopen with `send`. Optional
 documents under `/tmp/` are not permanent archival storage. Completion comes
 from automatic terminal reports, not watching files.
 
-Explicit Rex research has its own file/report-submission contract; this native
-default does not replace it. Unlike these parent-owned processes, Rex worker
-tabs persist after parent exit. Their report mailboxes remain tied to the
-original parent Pi conversation, not a new or forked session. See
-[`rex-session`](../rex-session/README.md).
-
 ## A conversation is not a process
 
 A **child** is a saved conversation and configuration. A **process** is its currently open CLI. A **run** is one assignment in that conversation.

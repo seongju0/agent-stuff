@@ -13,7 +13,10 @@ const env = { ...process.env, HOME: join(scratch, "home"), PI_CODING_AGENT_DIR: 
 
 async function itemDirectories(root, entry) {
   const result = [];
-  for (const item of await readdir(root, { withFileTypes: true })) {
+  let items;
+  try { items = await readdir(root, { withFileTypes: true }); }
+  catch (error) { if (error.code === "ENOENT") return result; throw error; }
+  for (const item of items) {
     if (!item.isDirectory()) continue;
     const path = join(root, item.name);
     try { await access(join(path, entry)); } catch (error) { if (error.code === "ENOENT") continue; throw error; }
@@ -31,14 +34,13 @@ try {
   const skillDirs = [...coreSkillDirs, ...piSkillDirs];
   assert.ok(extensions.length > 0);
   assert.ok(coreSkillDirs.length > 0);
-  assert.ok(piSkillDirs.length > 0);
 
   // Exercise adoption by copying source, preserving sibling dependencies. Real
   // Pi discovery must load entries, not lib/ or nested tests/. No lifecycle hooks
   // are fired: no provider calls, browser actions or installed user-state access.
   await cp(join(repo, "pi/extensions"), join(env.PI_CODING_AGENT_DIR, "extensions"), { recursive: true });
   await cp(join(repo, "core/skills"), join(env.PI_CODING_AGENT_DIR, "skills"), { recursive: true });
-  await cp(join(repo, "pi/skills"), join(env.PI_CODING_AGENT_DIR, "skills"), { recursive: true });
+  for (const path of piSkillDirs) await cp(path, join(env.PI_CODING_AGENT_DIR, "skills", basename(path)), { recursive: true });
   const { discoverAndLoadExtensions } = await import(pathToFileURL(join(piRoot, "dist/core/extensions/loader.js")));
   const loaded = await discoverAndLoadExtensions([], scratch, env.PI_CODING_AGENT_DIR);
   assert.deepEqual(loaded.errors, []);
@@ -52,7 +54,7 @@ try {
   assert.ok(!loaded.extensions.some(extension => extension.commands.has("skills")), "Copied catalog does not register the retired skill-updater command");
   console.log(`PASS: all ${extensions.length} copied Pi extension entry points load through Pi discovery; support files are not extensions.`);
 
-  // Verify current Rex/handoff discovery through the optional example preferences.
+  // Verify the current catalog through the optional example preferences.
   const { DefaultResourceLoader, SettingsManager } = await import(pathToFileURL(join(piRoot, "dist/index.js")));
   const exampleSettings = JSON.parse(await readFile(join(repo, "pi/settings.base.json"), "utf8"));
   const currentLoader = new DefaultResourceLoader({ cwd: scratch, agentDir: env.PI_CODING_AGENT_DIR,
@@ -61,10 +63,9 @@ try {
   await currentLoader.reload();
   const current = currentLoader.getExtensions();
   assert.deepEqual(current.errors, []);
-  assert.equal(current.extensions.filter(extension => extension.tools.has("rex_new_session")).length, 1);
-  assert.ok(currentLoader.getSkills().skills.some(skill => skill.name === "handoff"));
-  assert.ok(!currentLoader.getSkills().skills.some(skill => skill.name === "research"));
-  console.log("PASS: example settings discover Rex and handoff without a separate research skill.");
+  assert.deepEqual(current.extensions.map(extension => extension.path).sort(), loaded.extensions.map(extension => extension.path).sort());
+  assert.deepEqual(currentLoader.getSkills().skills.map(skill => skill.name).sort(), skillDirs.map(path => basename(path)).sort());
+  console.log("PASS: example settings discover the current extension and skill inventory.");
 
   if (process.env.CONTEXT_PACKAGE_DIR?.trim()) {
     const contextEntry = join(resolve(process.env.CONTEXT_PACKAGE_DIR), "src/pi/index.ts");
