@@ -139,13 +139,12 @@ printf 'https://github.com/driceroland/Search\nCommit: %s\n' "$revision" > "$des
 | [usage](pi/extensions/usage/README.md) | Local token usage and cost estimates |
 | [view](pi/extensions/view/README.md) | Open paths in your editor; defaults to Zed |
 | [web-search](pi/extensions/web-search/README.md) | Native Anthropic/OpenAI public search |
-| [herdr-session](pi/extensions/herdr-session/README.md) | Herdr tabs, research workers, reports and optional reboot restore |
+| [rex-session](pi/extensions/rex-session/README.md) | Current Rex integration: independent Pi tabs, explicit research workers and session-bound reports |
 | [subagent](pi/extensions/subagent/README.md) | Parent-owned background workers and selected MCP capabilities |
 
 | Pi-only skill | Purpose |
 | --- | --- |
-| [handoff](pi/skills/handoff/SKILL.md) | Transfer work to an independent Pi session in Herdr |
-| [research](pi/skills/research/SKILL.md) | Coordinate read-only Herdr research |
+| [handoff](pi/skills/handoff/SKILL.md) | Transfer work to an independent Pi session in Rex |
 
 The standalone `task/` extension keeps session-local task JSON separate from
 Context; copying source does not migrate data. Subagents require sibling
@@ -154,6 +153,21 @@ Context; copying source does not migrate data. Subagents require sibling
 `CONTEXT_PACKAGE_DIR` or adjacent public adapter entries) and Node.js
 26+/supported Pi 1.6.0; omitted grants have no Context dependency. See the
 linked READMEs for required shared files and external tools.
+
+Native `subagent` is the default for parent-owned coding, review and research.
+Use the external Rex app/CLI and upstream `rex` skill for terminal/session handling;
+fresh independent Pi sessions require an explicit request or required workflow.
+The `rex-session` extension requires interactive Pi inside an existing local Rex
+session (`REX_BLOCK`), `rex` on PATH, and sibling `lib/models.ts` and
+`lib/pi-invocation.ts`. Copy its whole directory and these shared files; external
+Rex installation and service management remain with their owner. If Rex is
+unavailable, report the blocker rather than substituting another terminal launcher.
+
+`rex_new_session` supports independent handoffs. Explicit `rex_research_start`,
+`rex_research_report` and `rex_research_guide` tools remain available without a
+catalog research skill or skill prerequisite. Rex worker tabs persist after the
+parent exits; report mailboxes belong to the original parent Pi conversation,
+not a new or forked session.
 
 ## Updates
 
@@ -164,10 +178,9 @@ mechanism; this catalog does not provide a skill-updater command.
 
 This repository was reorganized from `pi-setup` (`agent/extensions/`,
 `agent/skills/`, `agent/AGENTS.md`, `agent/settings.base.json`) to `agent-stuff`
-(`core/`, `pi/`, `agy/`). Persisted runtime paths (`~/.pi/agent/...`,
-`~/.local/state/pi-setup/{herdr-sessions,backups}/`) and tool names are
-unchanged; keep any checkout still referenced by existing links or restore hooks
-until you deliberately update them.
+(`core/`, `pi/`, `agy/`). Persisted runtime paths under `~/.pi/agent/` and
+`~/.local/state/pi-setup/` remain unchanged. Keep any checkout still referenced
+by existing links or restore hooks until you deliberately update them.
 
 ## Development
 

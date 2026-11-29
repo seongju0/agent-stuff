@@ -1,8 +1,9 @@
 ## Pi delegated work
 
-- Default to the native `subagent` extension for parent-owned coding, review and research. Use a new Herdr agent only on explicit request or a required workflow. A new worktree, generic delegation request, Herdr availability or `HC_TERMINAL_ID` is not an exception. This overrides `herdr-core`’s launcher preference; do not load it solely to delegate. Use `hc` separately for terminals, servers and existing-agent coordination. Follow a required workflow’s fallback if its launcher is unavailable.
+- Default to the native `subagent` extension for parent-owned coding, review and research. Use Rex for terminal sessions, tabs, panes, background processes, servers and terminal inspection; read the external `rex` skill before those operations. Use a new independent Pi session only on explicit request or a required workflow, through the Rex session launcher. A new worktree, generic delegation request or inherited terminal environment is not an exception. If Rex is unavailable, report the blocker rather than substituting another terminal launcher. Native subagents remain separate from terminal management.
 - Put task context in `message` and task-specific boundaries/quality gates in `instructions`.
-- For a user-requested fresh parent session, use the Pi `handoff` skill (`herdr_new_session`) with a brief requiring the new session to read/follow the active workflow; do not start another session merely because a workflow was invoked.
+- For a user-requested fresh parent session, use the Pi `handoff` skill (`rex_new_session`) with a brief requiring the new session to read/follow the active workflow; do not start another session merely because a workflow was invoked.
+- Explicit `rex_research_*` tools remain available without a catalog research skill; they do not change the native-subagent default or independent-session launch boundary. Rex workers persist after parent exit, and their mailboxes remain tied to the original parent Pi conversation.
 
 ## Pi `deliver` stage model defaults
 

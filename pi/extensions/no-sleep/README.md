@@ -62,9 +62,10 @@ and with ignored stdio. `-d` is opt-in. Pi shutdown releases only its own helper
 with SIGTERM; native `-w` ties its lifetime to the Pi process. No daemon, process
 exit listener, timer, watchdog, automatic retry, or power-setting change is used.
 
-## Host placement, Herdr, and limits
+## Host placement and limits
 
-Sleep inhibition applies to the Mac running Pi, including Pi inside Herdr.
+Sleep inhibition applies to the Mac running Pi, regardless of its terminal
+client. It does not depend on the Rex integration.
 
 - **Idle sleep:** `-i` requests prevention of automatic system sleep due to
   inactivity. It has no AC-only restriction in the native manual.
@@ -77,7 +78,7 @@ Sleep inhibition applies to the Mac running Pi, including Pi inside Herdr.
   protection, shutdown, or closed-lid operation. No security settings are changed.
   Disk idle inhibition is not requested.
 - **Remote/guest execution:** Pi over SSH affects the remote execution Mac, not
-  the Mac showing the Herdr client. Linux containers/guests have no supported
+  the Mac showing the terminal client. Linux containers/guests have no supported
   bridge to inhibit the physical macOS host. A macOS VM assertion is not proof of
   a host assertion.
 

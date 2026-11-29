@@ -413,6 +413,7 @@ export default function (pi: ExtensionAPI) {
     }),
     async execute(_id, params, signal, _update, ctx) {
       if (context?.sessionManager.getSessionId() !== ctx.sessionManager.getSessionId()) throw new Error("Subagent runtime is not bound to this parent session");
+      if ((params.action === "spawn" || params.action === "send") && (process.env.REX_RESEARCH_DIR || ctx.sessionManager.getBranch().some((entry) => entry.type === "custom" && entry.customType === "rex-research-worker"))) throw new Error("Research workers cannot spawn or continue other agents");
       if (params.action !== "spawn" && params.contextArtifacts !== undefined) throw new Error("contextArtifacts is spawn-only; grants remain fixed");
       const child = params.id ? children.get(params.id) : [...children.values()].find((item) => item.snapshot.name === params.name);
       if (params.action === "status") {

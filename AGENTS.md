@@ -21,7 +21,7 @@ selectively integrate into an existing file, not replacements to install.
 - Treat settings as optional examples to merge, not defaults to enforce. Preserve
   user configuration when describing adoption or updates.
 - Run `npm test`. Tests use temporary state and no real service calls.
-- Do not install locally, reload/restart Pi, Antigravity or Herdr, or publish
+- Do not install locally, reload/restart Pi, Antigravity or Rex, or publish
   without authority.
 - Prefer the smallest complete change; no unrelated refactors or new frameworks.
 

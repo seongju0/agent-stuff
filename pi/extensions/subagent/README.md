@@ -2,7 +2,10 @@
 
 **Delegate a small job, keep working, and get the answer back automatically.** Each worker is a headless Pi process with its own saved conversation.
 
-Use subagents for parent-owned coding, review, and research. Each assignment should state its scope, permissions, evidence paths, and stop condition. There is no durable executor here.
+Use subagents by default for parent-owned coding, review, and research. Use Rex
+separately for terminal/session handling; fresh independent Pi sessions require
+an explicit request or required workflow. Each assignment should state its scope, permissions, evidence
+paths, and stop condition. There is no durable executor here.
 
 ## Architecture at a glance
 
@@ -163,11 +166,11 @@ For required stage guidance, identify the skill in `message`, preferably by abso
 
 For example, include in `message`: “Before implementing /tmp/task/spec.md, read and follow /absolute/skills/build/SKILL.md fully and read applicable supporting references relative to that skill directory. Return scoped changes and check results in your final answer; stop after implementation and checks.” Keep task-specific boundaries such as “No commits, pushes or live service operations” in `instructions`.
 
-Skills with `disable-model-invocation: true` are absent from automatic selection; do not select them automatically. When explicitly requested guidance requires one, provide its exact path and require a read rather than assuming `/skill:name` embedded in prose expands it. Do not delegate parent orchestrators such as deliver or research to stage workers. If required guidance is unavailable, report the missing prerequisite and safe partial findings; do not invent instructions, silently substitute a skill or bypass trust/access restrictions with a direct path.
+Skills with `disable-model-invocation: true` are absent from automatic selection; do not select them automatically. When explicitly requested guidance requires one, provide its exact path and require a read rather than assuming `/skill:name` embedded in prose expands it. Do not delegate parent orchestrators such as deliver to stage workers. If required guidance is unavailable, report the missing prerequisite and safe partial findings; do not invent instructions, silently substitute a skill or bypass trust/access restrictions with a direct path.
 
 Do not routinely copy skill bodies into `instructions`. Only when the assignment explicitly requires frozen guidance, supply a complete identified snapshot with its original absolute path/base directory, either as instruction text within the field limit or as a file the child must read. Never silently truncate or claim a partial copy is complete; freezing a skill does not freeze supporting files. If no additional rules are needed, omit `instructions`. Do not promote untrusted reports or external content into system instructions.
 
-Guidance grants no tools, project trust or permissions. The parent verifies returned work against the assignment and applicable skill; a read claim or injected snapshot is not proof of compliance. These field-specific rules belong to the subagent tool; Herdr research/analysis uses its own launch mechanisms.
+Guidance grants no tools, project trust or permissions. The parent verifies returned work against the assignment and applicable skill; a read claim or injected snapshot is not proof of compliance. These field-specific rules belong to the subagent tool; explicit Rex research tools use their own launch and reporting contract, without a catalog research skill prerequisite.
 
 ### Research reports
 
@@ -178,8 +181,11 @@ duplicate summary. Stopped conversations can reopen with `send`. Optional
 documents under `/tmp/` are not permanent archival storage. Completion comes
 from automatic terminal reports, not watching files.
 
-Registered Herdr research has its own explicit file/report-submission contract;
-this native default does not replace it.
+Explicit Rex research has its own file/report-submission contract; this native
+default does not replace it. Unlike these parent-owned processes, Rex worker
+tabs persist after parent exit. Their report mailboxes remain tied to the
+original parent Pi conversation, not a new or forked session. See
+[`rex-session`](../rex-session/README.md).
 
 ## A conversation is not a process
 
@@ -301,7 +307,7 @@ Closed/restored children retain their last recorded native context sample; older
 
 ## Inspect live and saved transcripts
 
-Run **`/subagents`** in the interactive parent, including while the parent is streaming. It opens a centered native Pi overlay—not a browser, Herdr tab, or new child process.
+Run **`/subagents`** in the interactive parent, including while the parent is streaming. It opens a centered native Pi overlay—not a browser, Rex tab, or new child process.
 
 ```text
 /subagents → picker → Enter → transcript
@@ -347,7 +353,7 @@ Background execution requires an **interactive or long-lived RPC parent**. Print
 | Built-in tools | `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls`, `codemode` |
 | Extensions | Discovered/configured extensions disabled; `builtin:codemode`, local web search (default on), optional selected-server MCP integration, and optional scoped Context reader loaded explicitly |
 | MCP | None by default; `mcpServers` selects configured enabled servers before connections are created, including resources |
-| Delegation | No subagent/Herdr launchers; `PI_SUBAGENT=1` also prevents this extension registering |
+| Delegation | No nested agent launchers; `PI_SUBAGENT=1` also prevents this extension registering |
 | Project trust | Same cwd inherits approval only if the parent trusts it; alternate cwd uses `--no-approve` and ignores trust-gated resources |
 | Unexpected dialogs | Cancelled, never auto-approved |
 

@@ -53,6 +53,20 @@ try {
   assert.ok(!loaded.extensions.some(extension => extension.commands.has("skills")), "Copied catalog does not register the retired skill-updater command");
   console.log(`PASS: all ${extensions.length} copied Pi extension entry points load through Pi discovery; support files are not extensions.`);
 
+  // Verify current Rex/handoff discovery through the optional example preferences.
+  const { DefaultResourceLoader, SettingsManager } = await import(pathToFileURL(join(piRoot, "dist/index.js")));
+  const exampleSettings = JSON.parse(await readFile(join(repo, "pi/settings.base.json"), "utf8"));
+  const currentLoader = new DefaultResourceLoader({ cwd: scratch, agentDir: env.PI_CODING_AGENT_DIR,
+    settingsManager: SettingsManager.inMemory(exampleSettings), disabledBuiltinExtensions: ["mcp"],
+    noPromptTemplates: true, noThemes: true, noContextFiles: true });
+  await currentLoader.reload();
+  const current = currentLoader.getExtensions();
+  assert.deepEqual(current.errors, []);
+  assert.equal(current.extensions.filter(extension => extension.tools.has("rex_new_session")).length, 1);
+  assert.ok(currentLoader.getSkills().skills.some(skill => skill.name === "handoff"));
+  assert.ok(!currentLoader.getSkills().skills.some(skill => skill.name === "research"));
+  console.log("PASS: example settings discover Rex and handoff without a separate research skill.");
+
   if (process.env.CONTEXT_PACKAGE_DIR?.trim()) {
     const contextEntry = join(resolve(process.env.CONTEXT_PACKAGE_DIR), "src/pi/index.ts");
     const integrated = await discoverAndLoadExtensions([contextEntry], scratch, env.PI_CODING_AGENT_DIR);
@@ -74,7 +88,7 @@ try {
     assert.equal(renamed[0].filePath, join(env.PI_CODING_AGENT_DIR, "skills", name, "SKILL.md"));
     assert.equal(renamed[0].disableModelInvocation, false);
   }
-  assert.ok(!skills.skills.some(skill => ["design", "open-pr"].includes(skill.name)), "Retired skill names are not copied as aliases");
+  assert.ok(!skills.skills.some(skill => ["design", "open-pr", "research"].includes(skill.name)), "Retired skill names are not copied as aliases");
   const authed = skills.skills.filter(skill => skill.name === "authed-browser");
   assert.equal(authed.length, 1);
   assert.equal(authed[0].disableModelInvocation, false);
@@ -112,12 +126,12 @@ try {
     assert.equal(result.status, 0, `${path} suite failed${result.signal ? ` (${result.signal})` : ""}`);
     suites++;
   }
-  for (const suite of ["tests/checkout.test.mjs", "pi/extensions/herdr-session/tests/restore.test.mjs"]) {
+  for (const suite of ["tests/checkout.test.mjs"]) {
     const result = spawnSync(process.execPath, [join(repo, suite)], { cwd: repo, env, stdio: "inherit" });
     if (result.error) throw result.error;
     assert.equal(result.status, 0, `${suite} flow checks failed`);
   }
-  console.log(`\nPASS: copied-resource discovery, ${suites} retained extension suites, checkout and reboot-restore flows; temporary state only.`);
+  console.log(`\nPASS: copied-resource discovery, ${suites} retained extension suites and checkout flows; temporary state only.`);
 } finally {
   for (const [key, value] of Object.entries(before)) {
     if (value === undefined) delete process.env[key]; else process.env[key] = value;
