@@ -6,14 +6,13 @@ For software work, read the `build` skill’s `references/code-changes.md` guida
 
 ## Browser routing
 
-Use the `authed-browser` skill and Search MCP for the user's existing signed-in
-browser account or a requested Search tab. Search permits interaction only in
-agent-owned tabs; existing user tabs are optional read-only. Use the upstream
-`agent-browser` skill for public/headless browsing and isolated development/QA,
-including explicit test logins. If Search MCP is unavailable or the account is
-wrong, resolve that prerequisite with the user; never silently switch browsers,
-copy profiles or bypass Search's control restrictions. Browser access does not
-expand the user's authorization or relax privacy rules.
+Use the upstream `agent-browser` skill for browser automation. Default to
+headless mode without a personal Chrome profile; use a separate named session
+for each task. Use a personal profile only when the user explicitly requests
+that browser session, and confirm the intended account before acting. Follow
+the upstream workflow for browser control and authentication; keep secrets out
+of commands and reports. Use `web_search` for public research, not private
+browser content.
 
 ## Communication
 

@@ -88,11 +88,7 @@ try {
     assert.equal(renamed[0].disableModelInvocation, false);
   }
   assert.ok(!skills.skills.some(skill => ["design", "open-pr", "research"].includes(skill.name)), "Retired skill names are not copied as aliases");
-  const authed = skills.skills.filter(skill => skill.name === "authed-browser");
-  assert.equal(authed.length, 1);
-  assert.equal(authed[0].disableModelInvocation, false);
-  assert.equal(authed[0].filePath, join(env.PI_CODING_AGENT_DIR, "skills/authed-browser/SKILL.md"));
-  console.log(`PASS: all ${skills.skills.length} copied skills (${coreSkillDirs.length} core + ${piSkillDirs.length} Pi) load; authed-browser is discoverable for model selection.`);
+  console.log(`PASS: all ${skills.skills.length} copied skills (${coreSkillDirs.length} core + ${piSkillDirs.length} Pi) load.`);
 
   // Shared guidance must survive whole-directory adoption, not resolve only
   // against files left in the development checkout. This checks local file

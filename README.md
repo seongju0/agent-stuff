@@ -65,7 +65,6 @@ session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts
 
 | Skill | Purpose |
 | --- | --- |
-| [authed-browser](core/skills/authed-browser/SKILL.md) | Guide existing signed-in browsing through Search MCP |
 | [build](core/skills/build/SKILL.md) | Implement and verify a settled change |
 | [checkout](core/skills/checkout/SKILL.md) | Cache and refresh repositories for inspection |
 | [codebase-design](core/skills/codebase-design/SKILL.md) | Define boundaries, ownership and caller contracts |
@@ -101,41 +100,20 @@ including its PR reference and illustration catalogue. A project-owned
 while reading the same shared writing reference; remove competing prose rules
 rather than fork it.
 
-`authed-browser` requires the external [Search browser and upstream `search-mcp`](https://github.com/driceroland/Search#testing-it-without-closing-it),
-Python 3, and coding-agent control enabled in Search. Obtain the bridge from its
-upstream repository, keep it outside this catalog, and register it with your
-harness's MCP client (for example, `pi mcp add search -- /absolute/path/to/search-mcp`
-in Pi, or `mcp_config.json` in Antigravity). Allow at least 120 seconds for
-Search's connection prompt (for example, set the server's `timeout` to `180`).
-Existing user tabs are optional read-only; agents act in their own tabs.
-
-### Obtain or update the Search MCP bridge manually
-
-The bridge is a standalone Python script; do not copy it into `agent-stuff`.
-This example pins the upstream revision used for the initial setup. Download to
-a staging directory first, then inspect the script and license before installing:
+Browser automation uses the external upstream
+[agent-browser](https://github.com/vercel-labs/agent-browser) CLI and its discovery
+skill; neither is vendored here. Install them through the upstream instructions.
+The CLI serves version-matched guidance:
 
 ```sh
-revision=4dbc44ec9c64e454493a7fe66730c3b5d08d67c1
-staging="$(mktemp -d)"
-curl --fail --location "https://raw.githubusercontent.com/driceroland/Search/$revision/search-mcp" -o "$staging/search-mcp"
-curl --fail --location "https://raw.githubusercontent.com/driceroland/Search/$revision/LICENSE" -o "$staging/LICENSE"
-printf 'Review the downloads in %s before continuing.\n' "$staging"
+agent-browser skills get core
+agent-browser skills list
 ```
 
-After reviewing, in the same shell (stop if either download failed):
-
-```sh
-destination="$HOME/.local/share/search-mcp"
-mkdir -p "$destination"
-# For an update, preserve the previous bridge before replacing it.
-if [ -f "$destination/search-mcp" ]; then
-  cp -p "$destination/search-mcp" "$destination/search-mcp.previous"
-fi
-install -m 755 "$staging/search-mcp" "$destination/search-mcp"
-install -m 644 "$staging/LICENSE" "$destination/LICENSE"
-printf 'https://github.com/driceroland/Search\nCommit: %s\n' "$revision" > "$destination/UPSTREAM.txt"
-```
+Default to headless automation without a personal profile. Personal signed-in
+browser sessions require an explicit user request; keep account-specific profile
+choices in local guidance, not this portable catalog. CLI-served guides are not
+separate harness skill installations.
 
 ## Pi extensions (`pi/extensions/`) and Pi-only skills (`pi/skills/`)
 
