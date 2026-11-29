@@ -69,10 +69,10 @@ session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts
 | [codebase-design](core/skills/codebase-design/SKILL.md) | Define boundaries, ownership and caller contracts |
 | [deliver](core/skills/deliver/SKILL.md) | Implementation, independent review and draft PR |
 | [draft-pr](core/skills/draft-pr/SKILL.md) | Create draft PRs and refine existing titles and descriptions |
-| [linear-issues](core/skills/linear-issues/SKILL.md) | Write and organize issues and milestones |
 | [peer-review](core/skills/peer-review/README.md) | Evaluate a PR using the shared review and pragmatic design standards |
 | [plan](core/skills/plan/SKILL.md) | Produce a codebase-verified, build-ready implementation plan |
 | [review](core/skills/review/SKILL.md) | Review correctness, regressions and tests |
+| [to-linear](core/skills/to-linear/SKILL.md) | Turn detailed plans into clear Linear projects, documents and scoped issues; keep shared decisions aligned |
 | [walkthrough](core/skills/walkthrough/SKILL.md) | Explain behavior and architecture clearly, with shared illustrations and PR walkthrough guidance |
 | [writing-skills](core/skills/writing-skills/SKILL.md) | Author focused skills |
 
@@ -98,6 +98,16 @@ including its PR reference and illustration catalogue. A project-owned
 `draft-pr/SKILL.md` can retain local preview, testing and publication procedures
 while reading the same shared writing reference; remove competing prose rules
 rather than fork it.
+
+`to-linear` replaces `linear-issues`. Copy the whole `to-linear/` directory,
+including its issue, project/milestone, document and alignment references, plus
+sibling `walkthrough/`. Remove the old skill from discovery when deliberately
+adopting the rename; this repository does not install or migrate it automatically.
+Drafting can use supplied sources; live reads/writes require available Linear
+tools and workspace access. Detailed agent plans stay detailed, while Linear
+content is independently understandable and never points to local-only Context
+or plan files. No synchronization service or Context runtime is bundled/required;
+use the owning project's supported memory tools when available.
 
 Browser automation uses the external upstream
 [agent-browser](https://github.com/vercel-labs/agent-browser) CLI and its discovery
