@@ -9,7 +9,11 @@ harness config at the checkout. There is no installer or automatic sync.
 
 - [`core/`](core/) — Harness-agnostic skills ([`core/skills/`](core/skills/)) and base rules ([`core/AGENTS.md`](core/AGENTS.md)).
 - [`pi/`](pi/) — Pi-specific extensions ([`pi/extensions/`](pi/extensions/)), Pi-only skills ([`pi/skills/`](pi/skills/)) and example preferences ([`pi/settings.base.json`](pi/settings.base.json)).
-- [`agy/`](agy/) — Antigravity adoption guide ([`agy/README.md`](agy/README.md)) and `skills.json` example ([`agy/skills.example.json`](agy/skills.example.json)).
+
+For another harness, start with a real feature: extract reusable logic into
+`core/`, keep harness APIs in separate adapters, and add a directory such as
+`agy/` only when implementing that adapter. Shared skill discovery does not make
+Pi extensions portable. See [cross-harness development guidance](AGENTS.md#cross-harness-work).
 
 [Context](https://github.com/seongju0/context) is an independent package for
 durable project memory and reusable knowledge, not bundled in this catalog.
@@ -17,11 +21,32 @@ Follow its own adoption and update instructions for Pi and Antigravity.
 
 ## Use it
 
-### Pi
+### Shared skills
+
+Copy or symlink whole `core/skills/<skill>/` directories into
+`~/.agents/skills/<skill>/`, preserving sibling skills and supporting files.
+Keep linked source checkouts available.
+
+Pi discovers this directory automatically. For Antigravity, register it once in
+`~/.gemini/config/skills.json`, merging with any existing entries:
+
+```json
+{
+  "entries": [
+    { "path": "/absolute/path/to/your/.agents/skills" }
+  ]
+}
+```
+
+Use your actual absolute path; Antigravity does not expand `~` in this field.
+Selectively merge [`core/AGENTS.md`](core/AGENTS.md) into your harness's personal
+instructions rather than replacing existing rules.
+
+### Pi-specific resources
 
 Copy whole feature directories into the matching Pi resource directory:
 
-- `core/skills/<skill>/` and `pi/skills/<skill>/` → `<agent-dir>/skills/<skill>/`
+- `pi/skills/<skill>/` → `<agent-dir>/skills/<skill>/`
 - `pi/extensions/<feature>/` → `<agent-dir>/extensions/<feature>/`
 - Required shared `pi/extensions/lib/` files → `<agent-dir>/extensions/lib/`
 
@@ -30,21 +55,11 @@ use, or `.pi/` for a project. Read each item's docs for dependencies and
 preserve sibling paths and companion skills. External tools and accounts
 are managed separately.
 
-Compare existing files before copying. Selectively merge sections from
-[`core/AGENTS.md`](core/AGENTS.md) and preferences from
-[`pi/settings.base.json`](pi/settings.base.json); do not replace your own
-instructions or settings.
+Compare existing files before copying. Merge any wanted preferences from
+[`pi/settings.base.json`](pi/settings.base.json); do not replace your settings.
 
 Load extensions in a new session or use `/reload` deliberately in an idle
 session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts`.
-
-### Antigravity (`agy`)
-
-See [`agy/README.md`](agy/README.md): register `core/skills/` in
-`~/.gemini/config/skills.json` (using [`agy/skills.example.json`](agy/skills.example.json)
-as a reference) or copy whole skill directories into `~/.gemini/config/skills/`,
-and selectively merge sections from [`core/AGENTS.md`](core/AGENTS.md) into
-your Antigravity rules.
 
 ## Portable skills (`core/skills/`)
 
@@ -132,8 +147,6 @@ printf 'https://github.com/driceroland/Search\nCommit: %s\n' "$revision" > "$des
 | [statusline](pi/extensions/statusline/README.md) | Git, model, context and cache footer; configurable loader |
 | [reply-visuals](pi/extensions/reply-visuals/README.md) | Chat emphasis and status chips |
 | [task](pi/extensions/task/README.md) | Standalone session-local task board (`task` / `/task`); requires sibling `extensions/lib/status-style.ts` |
-| [session-history](pi/extensions/session-history/README.md) | Search saved conversation history and read exact references |
-| [usage](pi/extensions/usage/README.md) | Local token usage and cost estimates |
 | [view](pi/extensions/view/README.md) | Open paths in your editor; defaults to Zed |
 | [web-search](pi/extensions/web-search/README.md) | Native Anthropic/OpenAI public search |
 | [rex-session](pi/extensions/rex-session/README.md) | Current Rex integration: independent Pi tabs, explicit research workers and session-bound reports |
@@ -175,7 +188,7 @@ mechanism; this catalog does not provide a skill-updater command.
 
 This repository was reorganized from `pi-setup` (`agent/extensions/`,
 `agent/skills/`, `agent/AGENTS.md`, `agent/settings.base.json`) to `agent-stuff`
-(`core/`, `pi/`, `agy/`). Persisted runtime paths under `~/.pi/agent/` and
+(`core/` and `pi/`). Persisted runtime paths under `~/.pi/agent/` and
 `~/.local/state/pi-setup/` remain unchanged. Keep any checkout still referenced
 by existing links or restore hooks until you deliberately update them.
 

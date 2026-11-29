@@ -42,7 +42,7 @@ project · in progress · brief ~3.2k (1.2%) · Title
   are excluded. A real zero is `0%`; missing/zero-total usage is `—`, without
   falling back to an older call. This is token reuse, not percentage cost savings.
   It updates when a completed call is recorded; branch-leaf caching avoids a
-  session-history scan on every animation frame. No extra API request is made.
+  conversation scan on every animation frame. No extra API request is made.
 - Narrow terminals drop cache first, then thinking, then clip the model and secondary
   directory/branch fields. Context has highest priority. Extremely narrow
   terminals necessarily clip context too. All rows use real pi-tui ANSI/Unicode

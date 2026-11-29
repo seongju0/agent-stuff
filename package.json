@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Opinionated multi-harness agent setup: portable skills and rules (core/), plus Pi (pi/) and Antigravity (agy/) extensions, skills, and preferences.",
+  "description": "Opinionated portable skills, extensions, instructions, and more.",
   "license": "MIT",
   "engines": {
     "node": ">=26.0.0"

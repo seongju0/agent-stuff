@@ -1,13 +1,13 @@
 # Developing agent-stuff
 
-This repository holds portable agent skills and guidance (`core/`), plus
-harness-specific extensions, plugins, skills, optional guidance and example
-preferences for Pi (`pi/`) and Antigravity (`agy/`). Installed harness files,
-sessions, credentials and workplace additions are not development targets.
+This repository holds portable skills and guidance in `core/`, and Pi-specific
+integrations and preferences in `pi/`. Add another harness directory only for
+actual harness-specific functionality. Installed harness files, sessions,
+credentials and workplace additions are not development targets.
 `core/AGENTS.md` is consumer guidance to selectively integrate into an existing
 file, not a replacement to install.
 
-- Edit reusable source under `core/`, `pi/` and `agy/`, not live agent directories.
+- Edit reusable source in this repository, not live agent directories.
 - Keep the root README as the catalog. Document what to copy or register,
   repository-local dependencies and external prerequisites there and in relevant
   item READMEs.
@@ -24,5 +24,17 @@ file, not a replacement to install.
 - Do not install locally, reload/restart Pi, Antigravity or Rex, or publish
   without authority.
 - Prefer the smallest complete change; no unrelated refactors or new frameworks.
+
+## Cross-harness work
+
+- Start with a concrete feature and read the target harness's current APIs and
+  guidance before choosing an integration approach.
+- Extract only genuinely reusable logic or instructions into `core/`. Keep Pi
+  registration, UI and lifecycle code under `pi/`; add an `agy/` adapter when
+  implementing Antigravity support. Do not create empty scaffolding or a generic
+  adapter framework in advance.
+- Preserve existing Pi behavior, verify each supported harness's flow, and
+  document the feature's copy/register steps, dependencies and checks. Sharing
+  skill files alone does not port an extension or supply its tools.
 
 See `README.md` for the catalog and development commands.
