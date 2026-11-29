@@ -49,4 +49,4 @@ Run relevant checks and inspect delegated results. Distinguish what was verified
 
 Return what changed, commands/results, the test delta and confirmed gaps, conflicts or blockers.
 
-When delegated through deliver, the subagent tool saves your complete final answer as the stage report. Do not create a duplicate summary file. If the parent performs the work itself, report directly without claiming a native child result.
+When delegated through deliver, return your complete stage report through the active harness's subagent reporting mechanism without creating a duplicate summary file. If the parent performs the work itself, report directly without claiming a native child result.

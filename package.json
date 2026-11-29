@@ -1,9 +1,9 @@
 {
-  "name": "pi-setup",
+  "name": "agent-stuff",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Opinionated setup for Pi: extensions, skills, instructions, and preferences.",
+  "description": "Opinionated multi-harness agent setup: portable skills and rules (core/), plus Pi (pi/) and Antigravity (agy/) extensions, skills, and preferences.",
   "license": "MIT",
   "engines": {
     "node": ">=26.0.0"

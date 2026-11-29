@@ -35,26 +35,17 @@ On entering each stage, read its linked SKILL.md fully and require the child to 
 
 ### Fresh children and fallbacks
 
-Use a fresh child for each applicable stage when coding-subagent tools are available, even for small stage work. Each reports to the parent, never launches the next stage. Do not substitute Herdr sessions or research/analysis launchers. If subagents are unavailable, do the work in the parent and label review parent-only; ask before publication when independent review is an explicit prerequisite that cannot be met.
+Use a fresh child for each applicable stage when coding-subagent tools are available, even for small stage work. Each reports to the parent, never launches the next stage. Do not substitute independent session launchers or research/analysis launchers. If subagents are unavailable, do the work in the parent and label review parent-only; ask before publication when independent review is an explicit prerequisite that cannot be met.
 
 ### Delegated-stage model defaults
 
-These preferences apply only to children launched by deliver—not the parent session or direct `/skill:…` invocations. They are instructions to the parent, not automatic skill-based routing.
+Follow your active harness's `deliver` stage model defaults (for example, `pi/AGENTS.md` or `agy/AGENTS.md`) for children launched by `deliver`—not the parent session or direct stage-skill invocations.
 
-| Delegated stage | Default physical model |
-| --- | --- |
-| Plan | `anthropic/claude-opus-5-5` |
-| Build and remediation | `openai/gpt-6.1-sol` |
-| Review, including focused re-review | `anthropic/claude-opus-5-5` |
-| Draft-pr, including publication corrections | Inherit the parent's current physical model |
-
-Honor explicit user model overrides first. Otherwise resolve the table's model and pass its exact `provider/model` in the subagent spawn's `model` field. For draft-pr inheritance, explicitly pass the parent's current physical model rather than omitting `model`, so `--subagent-model` does not override that inheritance. Do not pass virtual-router aliases.
-
-If the selected model is unavailable, report the affected launch as blocked rather than silently substituting another model. Model unavailability is not subagent-tool unavailability and does not trigger the parent-only fallback above.
+Honor explicit user model overrides first. If an explicitly requested or configured stage model is unavailable, report the affected launch as blocked rather than silently substituting another model. Model unavailability is not subagent-tool unavailability and does not trigger the parent-only fallback above.
 
 ### Assignment context
 
-Follow global AGENTS.md delegation policy. In each assignment, distinguish authoritative context (Context project ID and canonical design artifact/document) and evidence/report paths from transient execution scope (worktree, exact base/revision and task-owned files, permissions and stop condition). Carry the accepted flow, caller contracts, owners/effects, decisions, exclusions and consequential unsaved deltas. Require relevant full reads; supply bounded material when project-memory tool access is unavailable. Put task context in `message` and task-specific boundaries/quality gates in `instructions`.
+Follow global `AGENTS.md` delegation policy. In each assignment, distinguish authoritative context (Context project ID and canonical design artifact/document) and evidence/report paths from transient execution scope (worktree, exact base/revision and task-owned files, permissions and stop condition). Carry the accepted flow, caller contracts, owners/effects, decisions, exclusions and consequential unsaved deltas. Require relevant full reads; supply bounded material when project-memory tool access is unavailable.
 
 ## 1. Parent: accept the approach — [plan](../plan/SKILL.md) if needed
 
@@ -140,10 +131,10 @@ Verify the PR exists and targets the intended base. Report its URL and draft sta
 
 ### Reports and recovery
 
-Each child reads relevant grounding and full prior reports as needed. Its complete final answer is the default stage report: affected files, decisions, unresolved issues, commands/results and exact revision scope. The native subagent extension saves it and returns the result path to the parent after settlement. Do not require a duplicate summary file or ask the worker for that manager-owned path before settlement. Separate reports are for substantive supporting detail or workflow requirements; preserve prior evidence. Registered research file-report transport and QA Toolkit/native artifacts retain their reporting contracts. Parent-only fallback reports directly without claiming a native child result.
+Each child reads relevant grounding and full prior reports as needed. Its complete stage report—affected files, decisions, unresolved issues, commands/results and exact revision scope—is returned through the active harness's subagent reporting mechanism without requiring a duplicate summary file. Separate reports are for substantive supporting detail or workflow requirements; preserve prior evidence. Registered research file-report transport and QA Toolkit/native artifacts retain their reporting contracts. Parent-only fallback reports directly without claiming a native child result.
 
 The parent reads full saved results when needed, not just notification summaries, checks consequential claims against code/scope and decides whether to proceed. After interruption/compaction, read current grounding/reports and reconcile live worktree and remote state before continuing; never replay edits or publication merely because context was lost. Never store credentials, PHI or sensitive payloads in memory or handoffs.
 
 ### User-requested fresh parent session
 
-A user-requested fresh parent session is separate from stage delegation. Use the handoff skill with a brief requiring it to read/follow deliver; do not start another session merely because deliver was invoked.
+A user-requested fresh parent session is separate from stage delegation. Use your harness's independent-session handoff workflow with a brief requiring it to read/follow deliver; do not start another session merely because deliver was invoked.

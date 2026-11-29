@@ -6,9 +6,7 @@ A small PR-facing entry point for evaluation. It reuses `review` for correctness
 
 Copy this directory with sibling `review/`, `codebase-design/`, `walkthrough/` and `build/` (Review requires `build/references/code-changes.md` and `build/references/testing.md`). Walkthrough guides the explanation of findings; Review owns practical-flow actionability and severity. Preserve existing files and local changes when updating.
 
-```text
-/skill:peer-review https://github.com/OWNER/REPO/pull/123
-```
+Invoke `peer-review` on a PR URL (for example, `/skill:peer-review https://github.com/OWNER/REPO/pull/123` in Pi, or by referencing the PR URL in chat):
 
 A bare PR URL is an automatic selection target; an explicit explanation-only request uses `walkthrough` and its `references/pr-walkthrough.md`. Selection is model-mediated, not a URL router. Local diff reviews retain `review`. Both explanation and evaluation default to chat, not generated HTML.
 

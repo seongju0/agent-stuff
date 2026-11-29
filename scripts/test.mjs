@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)));
 const piRoot = process.env.PI_TEST_PACKAGE_ROOT ?? join(execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim(), "@earendil-works/pi-coding-agent");
-const scratch = await mkdtemp(join(tmpdir(), "pi-setup-test-"));
+const scratch = await mkdtemp(join(tmpdir(), "agent-stuff-test-"));
 const before = { HOME: process.env.HOME, PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR, PI_TODO_PATH: process.env.PI_TODO_PATH };
 const env = { ...process.env, HOME: join(scratch, "home"), PI_CODING_AGENT_DIR: join(scratch, "agent"), PI_TODO_PATH: join(scratch, "todos"), PI_TEST_PACKAGE_ROOT: piRoot };
 
@@ -25,16 +25,20 @@ async function itemDirectories(root, entry) {
 try {
   for (const path of [env.HOME, env.PI_CODING_AGENT_DIR]) await mkdir(path);
   for (const key of Object.keys(before)) process.env[key] = env[key];
-  const extensions = await itemDirectories(join(repo, "agent/extensions"), "index.ts");
-  const skillDirs = await itemDirectories(join(repo, "agent/skills"), "SKILL.md");
+  const extensions = await itemDirectories(join(repo, "pi/extensions"), "index.ts");
+  const coreSkillDirs = await itemDirectories(join(repo, "core/skills"), "SKILL.md");
+  const piSkillDirs = await itemDirectories(join(repo, "pi/skills"), "SKILL.md");
+  const skillDirs = [...coreSkillDirs, ...piSkillDirs];
   assert.ok(extensions.length > 0);
-  assert.ok(skillDirs.length > 0);
+  assert.ok(coreSkillDirs.length > 0);
+  assert.ok(piSkillDirs.length > 0);
 
   // Exercise adoption by copying source, preserving sibling dependencies. Real
   // Pi discovery must load entries, not lib/ or nested tests/. No lifecycle hooks
   // are fired: no provider calls, browser actions or installed user-state access.
-  await cp(join(repo, "agent/extensions"), join(env.PI_CODING_AGENT_DIR, "extensions"), { recursive: true });
-  await cp(join(repo, "agent/skills"), join(env.PI_CODING_AGENT_DIR, "skills"), { recursive: true });
+  await cp(join(repo, "pi/extensions"), join(env.PI_CODING_AGENT_DIR, "extensions"), { recursive: true });
+  await cp(join(repo, "core/skills"), join(env.PI_CODING_AGENT_DIR, "skills"), { recursive: true });
+  await cp(join(repo, "pi/skills"), join(env.PI_CODING_AGENT_DIR, "skills"), { recursive: true });
   const { discoverAndLoadExtensions } = await import(pathToFileURL(join(piRoot, "dist/core/extensions/loader.js")));
   const loaded = await discoverAndLoadExtensions([], scratch, env.PI_CODING_AGENT_DIR);
   assert.deepEqual(loaded.errors, []);
@@ -47,7 +51,7 @@ try {
   assert.equal(basename(dirname(taskExt[0].path)), "task");
   assert.ok(!loaded.extensions.some(extension => basename(dirname(extension.path)) === "todo"));
   assert.ok(!loaded.extensions.some(extension => extension.commands.has("skills")), "Copied catalog does not register the retired skill-updater command");
-  console.log(`PASS: all ${extensions.length} copied extension entry points load through Pi discovery; support files are not extensions.`);
+  console.log(`PASS: all ${extensions.length} copied Pi extension entry points load through Pi discovery; support files are not extensions.`);
 
   if (process.env.CONTEXT_PACKAGE_DIR?.trim()) {
     const contextEntry = join(resolve(process.env.CONTEXT_PACKAGE_DIR), "src/pi/index.ts");
@@ -75,16 +79,17 @@ try {
   assert.equal(authed.length, 1);
   assert.equal(authed[0].disableModelInvocation, false);
   assert.equal(authed[0].filePath, join(env.PI_CODING_AGENT_DIR, "skills/authed-browser/SKILL.md"));
-  console.log(`PASS: all ${skills.skills.length} copied skills load; authed-browser is discoverable for model selection.`);
+  console.log(`PASS: all ${skills.skills.length} copied skills (${coreSkillDirs.length} core + ${piSkillDirs.length} Pi) load; authed-browser is discoverable for model selection.`);
 
   // Shared guidance must survive whole-directory adoption, not resolve only
   // against files left in the development checkout. This checks local file
   // targets, not prose behavior, URL availability or Markdown anchors.
   for (const relative of [
-    ...["plan", "build", "review", "deliver", "peer-review"].map(name => `${name}/SKILL.md`),
+    ...coreSkillDirs.map(dir => `${basename(dir)}/SKILL.md`),
+    ...piSkillDirs.map(dir => `${basename(dir)}/SKILL.md`),
     "peer-review/README.md", "build/references/code-changes.md", "build/references/testing.md",
-    "draft-pr/SKILL.md", "draft-pr/references/title-and-description.md",
-    "walkthrough/SKILL.md", "walkthrough/references/pr-walkthrough.md",
+    "draft-pr/references/title-and-description.md",
+    "walkthrough/references/pr-walkthrough.md",
     "walkthrough/references/illustration-examples.md",
   ]) {
     const file = join(env.PI_CODING_AGENT_DIR, "skills", relative);
@@ -107,7 +112,7 @@ try {
     assert.equal(result.status, 0, `${path} suite failed${result.signal ? ` (${result.signal})` : ""}`);
     suites++;
   }
-  for (const suite of ["tests/checkout.test.mjs", "agent/extensions/herdr-session/tests/restore.test.mjs"]) {
+  for (const suite of ["tests/checkout.test.mjs", "pi/extensions/herdr-session/tests/restore.test.mjs"]) {
     const result = spawnSync(process.execPath, [join(repo, suite)], { cwd: repo, env, stdio: "inherit" });
     if (result.error) throw result.error;
     assert.equal(result.status, 0, `${suite} flow checks failed`);

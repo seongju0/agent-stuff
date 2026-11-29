@@ -16,7 +16,8 @@ Requires Search running, **Settings › About › Developer › Let coding agent
 Search** enabled, Python 3, and upstream `search-mcp` registered with the MCP
 client. See [Search's setup documentation](https://github.com/driceroland/Search#testing-it-without-closing-it).
 Discover the configured Search MCP tools and read their descriptions before use;
-with the server named `search`, Pi exposes `mcp__search__open_tab`, etc. If tools
+with the server named `search`, a harness may expose tools directly (for example,
+`mcp__search__open_tab`) or via its MCP tool caller. If tools
 are unavailable, resolve MCP setup/loading with the user rather than writing a
 socket client. Let the user approve Search's connection prompt and handle SSO/MFA.
 

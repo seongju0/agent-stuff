@@ -6,7 +6,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
-const skill = fileURLToPath(new URL('../agent/skills/checkout/', import.meta.url));
+const skill = fileURLToPath(new URL('../core/skills/checkout/', import.meta.url));
 const exists = async location => { try { await fs.lstat(location); return true; } catch (error) { if (error.code === 'ENOENT') return false; throw error; } };
 async function fixture(t) {
   const temp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'pi-checkout-test-')));

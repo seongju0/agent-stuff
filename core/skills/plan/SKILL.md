@@ -29,7 +29,7 @@ Read project instructions and the affected code and tests. Verify research assum
 
 Read these guides when they apply:
 - [Codebase Design](../codebase-design/SKILL.md) for consequential structural choices. Settle the caller contract, responsibility owners and important effects; carry the decision into the spec.
-- `../vercel-react-best-practices/SKILL.md` for React work, plus `../vercel-composition-patterns/SKILL.md` for component APIs or architecture.
+- The external `vercel-react-best-practices` skill for React work, plus `vercel-composition-patterns` for component APIs or architecture.
 
 ## 3. Record what stays out
 
@@ -73,6 +73,6 @@ Mark the spec **ready for build** only when implementation-critical decisions an
 
 An unanswered flow question blocks only if its answer changes the core design. Otherwise state the default and omit the extra handling. End with a build handoff: approved direction, execution order, commands and expected results, prohibited changes (including omitted safeguards and tests outside the plan), final report requirements and stop condition.
 
-Present the spec in conversation unless the user or workflow names another destination. Under delegation, return the spec body and relevant context for the parent to curate. When delegated through deliver, use its default final-answer report policy without a duplicate report file.
+Present the spec in conversation unless the user or workflow names another destination. Under delegation, return the spec body and relevant context for the parent to curate. When delegated through deliver, return the complete stage report through the active harness's subagent reporting mechanism without a duplicate report file.
 
-The standalone owner or parent preserves the reusable implementation plan in one authoritative home; inline presentation alone is not preservation. Stop after the spec; do not automatically invoke `/skill:build`.
+The standalone owner or parent preserves the reusable implementation plan in one authoritative home; inline presentation alone is not preservation. Stop after the spec; do not automatically invoke the `build` skill.

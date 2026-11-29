@@ -15,7 +15,7 @@ Read the diff, surrounding code, supplied plan/spec and primary references. Find
 
 Establish supported behavior, exclusions and accepted trade-offs before judging. Verify them against the affected caller/consumer flow, not merely spec conformance.
 
-For React/Next changes, apply `/skill:vercel-react-best-practices`; also read `/skill:vercel-composition-patterns` for component APIs or composition design.
+For React/Next changes, apply the external `vercel-react-best-practices` skill; also read `vercel-composition-patterns` for component APIs or composition design.
 
 ## 2. Inspect the whole affected flow
 

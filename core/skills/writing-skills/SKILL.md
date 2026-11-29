@@ -1,6 +1,6 @@
 ---
 name: writing-skills
-description: Creates and refines Pi skills with concise prose, clear activation descriptions and actionable workflows. Use when asked to create a skill or revise a SKILL.md, its metadata or supporting files—not merely to use an existing skill.
+description: Creates and refines agent skills with concise prose, clear activation descriptions and actionable workflows. Use when asked to create a skill or revise a SKILL.md, its metadata or supporting files—not merely to use an existing skill.
 ---
 
 # Writing skills
@@ -13,7 +13,7 @@ Name the input, outcome and stop condition. Before drafting, choose representati
 
 Reuse an existing skill when it owns the job; do not split every step into another skill. Favor durable workflows and domain rules. Keep model-specific workarounds only for observed problems; revisit them when models change.
 
-Edit the canonical source, not installed upstream copies. For pi-setup, use `agent/skills/` and add a root README catalog entry describing what to copy, repository companions and external prerequisites; no manifest or installer is needed. Keep workplace policy separate. Authoring does not authorize executing the workflow, installing dependencies or publishing.
+Edit the canonical source, not installed upstream copies. For `agent-stuff`, put portable skills under `core/skills/` (or harness-specific skills under `pi/skills/` or `agy/skills/`) and add a root README catalog entry describing what to copy, repository companions and external prerequisites; no manifest or installer is needed. Keep workplace policy separate. Authoring does not authorize executing the workflow, installing dependencies or publishing.
 
 ## 2. Write the smallest useful guide
 
@@ -50,7 +50,7 @@ Return a short change summary and material verification gaps.
 
 ## 3. Try it and validate
 
-For automatic skills, expose the draft with `pi --skill <dir>` and test plain requests without naming it; forced loading tests only the body.
+For automatic skills, expose the draft in your harness (for example, `pi --skill <dir>` in Pi or a temporary `skills.json` entry in Antigravity) and test plain requests without naming it; forced loading tests only the body.
 
 Exercise the chosen requests with a fresh agent and intended models when available. Inspect results and references actually read. Fix observed failures; judge correctness, instruction-following and unnecessary context—not brevity alone. Compare with the previous version or no skill before claiming improvement.
 
@@ -58,4 +58,4 @@ Validate frontmatter, discovery and links with existing host tooling; do not ass
 
 Return the path, activation scope, checks and remaining gaps, including models/cases not tested. Static review is not behavioral proof. Installation and publication remain separate unless requested.
 
-Sources: [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and [Red Hat](https://next.redhat.com/2026/07/28/building-skills-for-ai-agents-pitfalls-and-best-practices/), adapted to Pi.
+Sources: [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and [Red Hat](https://next.redhat.com/2026/07/28/building-skills-for-ai-agents-pitfalls-and-best-practices/), adapted for multi-harness agent skills.
