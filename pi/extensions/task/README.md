@@ -30,5 +30,5 @@ Statuses: `pending`, `in_progress`, `completed`, `failed`, `cancelled`. Only com
 ```sh
 npm test
 # or directly:
-node agent/extensions/task/tests/test.mjs
+node pi/extensions/task/tests/test.mjs
 ```

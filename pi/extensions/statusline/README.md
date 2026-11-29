@@ -136,10 +136,10 @@ watchers. The footer is advisory, not an authorization or data-safety gate.
 
 ## Checks
 
-From the pi-setup repository root, run `npm test` for all foundation checks, or:
+From the agent-stuff repository root, run `npm test` for all foundation checks, or:
 
 ```sh
-node agent/extensions/statusline/tests/test.mjs
+node pi/extensions/statusline/tests/test.mjs
 ```
 
 Requires the installed Node runtime with native TypeScript stripping (tested on

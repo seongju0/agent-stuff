@@ -1,6 +1,6 @@
 // Opt-in LIVE check: default-enabled native web search, automatic reports, and saved follow-up.
 // Asserts actual successful web_search in the real child's transcript; no shell fallback.
-// Run: node agent/extensions/subagent/tests/smoke.mjs provider/model
+// Run: node pi/extensions/subagent/tests/smoke.mjs provider/model
 // Parent extension runtime is mocked; child uses the installed Pi CLI and a real model.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

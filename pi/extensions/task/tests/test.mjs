@@ -1,4 +1,4 @@
-// Run from the repository root: npm test. Direct: node agent/extensions/task/tests/test.mjs
+// Run from the repository root: npm test. Direct: node pi/extensions/task/tests/test.mjs
 // Uses Pi's real extension loader; no model calls or real task data.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

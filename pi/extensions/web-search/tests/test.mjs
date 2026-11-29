@@ -1,4 +1,4 @@
-// Run from the repository root: npm test. Direct: node agent/extensions/web-search/tests/test.mjs
+// Run from the repository root: npm test. Direct: node pi/extensions/web-search/tests/test.mjs
 // Real extension entry point and provider adapters. Stand-in Pi host registry; only HTTP is replaced.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

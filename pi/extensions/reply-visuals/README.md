@@ -24,4 +24,4 @@ The transformer skips parser-classified code, links, images, HTML and definition
 
 Assistant decoration is display-only: stored/model text and `/copy` retain original Markdown; terminal selection copies what is displayed. HTML export does not run assistant Markdown transforms. Tool results retain original `content`, `details` and `structuredContent`; presentation cards do not promise identical formatting in external clients or exports. Historical result shapes fall back to original text.
 
-Run `npm test`, or `node agent/extensions/reply-visuals/tests/test.mjs` with the project's supported Node version. Tests use the real installed Pi loader/TUI and temporary state, without model calls or live services.
+Run `npm test`, or `node pi/extensions/reply-visuals/tests/test.mjs` with the project's supported Node version. Tests use the real installed Pi loader/TUI and temporary state, without model calls or live services.

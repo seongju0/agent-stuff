@@ -39,4 +39,4 @@ requested normalized text page, not hidden full entries. Removing the source
 removes archived retrieval availability.
 
 Run temporary-source integration checks with:
-`node agent/extensions/session-history/tests/test.mjs`.
+`node pi/extensions/session-history/tests/test.mjs`.

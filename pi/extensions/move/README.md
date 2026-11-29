@@ -35,4 +35,4 @@ Changes to extension code require `/reload`; changes to configuration do not.
 
 ## Checks
 
-`node agent/extensions/move/tests/test.mjs` exercises the registered command with real Pi components, temporary files and sessions, and controlled host/fd-process boundaries. `npm test` also discovers this suite. The suite does not launch a live Pi session or establish terminal/IME rendering behavior; real-fd integration is a separate check.
+`node pi/extensions/move/tests/test.mjs` exercises the registered command with real Pi components, temporary files and sessions, and controlled host/fd-process boundaries. `npm test` also discovers this suite. The suite does not launch a live Pi session or establish terminal/IME rendering behavior; real-fd integration is a separate check.

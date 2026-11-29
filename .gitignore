@@ -16,4 +16,4 @@ todos/
 *-cache/
 *.local.json
 backups/
-agent/extensions/move/config.json
+pi/extensions/move/config.json

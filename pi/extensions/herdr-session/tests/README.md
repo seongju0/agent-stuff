@@ -3,11 +3,11 @@
 From the repository root, run the deterministic suite:
 
 ```bash
-node agent/extensions/herdr-session/tests/test.mjs
-node agent/extensions/herdr-session/tests/restore.test.mjs
+node pi/extensions/herdr-session/tests/test.mjs
+node pi/extensions/herdr-session/tests/restore.test.mjs
 ```
 
-The suite uses Pi's real extension loader, generic Herdr tools, skill expansion, and agent context reconstruction. A fake `hc` executable replaces the external CLI; synthetic in-process model responses replace provider calls. All runtime configuration/auth, workflow fixtures, and mailbox state use temporary directories; `PI_CODING_AGENT_DIR` is set to scratch and restored. Skills come from checkout `agent/skills`, not the user's installed skills. No analysis skill is required.
+The suite uses Pi's real extension loader, generic Herdr tools, skill expansion, and agent context reconstruction. A fake `hc` executable replaces the external CLI; synthetic in-process model responses replace provider calls. All runtime configuration/auth, workflow fixtures, and mailbox state use temporary directories; `PI_CODING_AGENT_DIR` is set to scratch and restored. Skills come from checkout `pi/skills`, not the user's installed skills. No analysis skill is required.
 
 Coverage includes public-SDK seeded sessions and exact child-session acknowledgement, interactive caller validation, launch lifecycle and placement, preflight errors, cancellation, recovery identifiers, partial/failed research launches, physical-model validation without fallback, virtual-router rejection, mailbox ownership/reload/deduplication/follow-up, and persistent guidance through compaction. A scratch-only local adapter exercises independent handoff by default and explicit report-back by calling the actual generic tools through `ctx.executeTool`; it supplies synthetic guidance and model selection, not workplace policy. File-only reporting rejects inline findings, private paths, and symlink escapes, and delivers only `Shareable report: <path>` rather than arbitrary summaries or report contents.
 
@@ -26,7 +26,7 @@ It does not prove real Herdr reboot recovery or Powerlevel10k rendering.
 Only with explicit authorization, from an hc-managed interactive Pi terminal with a live `HC_TERMINAL_ID` and an app space:
 
 ```bash
-node agent/extensions/herdr-session/tests/live.mjs
+node pi/extensions/herdr-session/tests/live.mjs
 ```
 
 **This starts one real interactive Pi child in a visible, kept tab and may incur provider charges.** It uses a real Pi session manager for the caller context and leaves model selection to Pi defaults; it does not need a synthetic model registry. It confirms launch acceptance, uses native `hc wait` (up to 60 seconds) for child state rather than model-driven polling, then reads the known session file to verify the exact assistant reply `HERDR_NATIVE_HANDOFF_SMOKE_OK` and session ID.

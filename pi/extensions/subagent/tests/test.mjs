@@ -1,4 +1,4 @@
-// Run: node agent/extensions/subagent/tests/test.mjs
+// Run: node pi/extensions/subagent/tests/test.mjs
 // Real Pi extension loader and real child processes; fake RPC CLI, no providers or user settings.
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm, stat, cp, rename, symlink } from 'node:fs/promises';

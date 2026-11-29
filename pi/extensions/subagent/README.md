@@ -405,10 +405,10 @@ Pi's exported `RpcClient` informed the design, but its current public API lacks 
 
 ```sh
 # Deterministic regression suite; no provider calls.
-node agent/extensions/subagent/tests/test.mjs
+node pi/extensions/subagent/tests/test.mjs
 
 # LIVE: uses existing credentials and incurs provider usage.
-node agent/extensions/subagent/tests/smoke.mjs openai/gpt-6.1-sol
+node pi/extensions/subagent/tests/smoke.mjs openai/gpt-6.1-sol
 ```
 
 The regression suite uses the real Pi extension loader and real subprocesses with a fake CLI, without user configuration. It covers:

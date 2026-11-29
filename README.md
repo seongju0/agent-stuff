@@ -22,11 +22,16 @@ Follow its own adoption and update instructions for Pi and Antigravity.
 
 ### Pi
 
-Copy whole feature directories from `core/skills/`, `pi/skills/` and
-`pi/extensions/` into `~/.pi/agent/` (or `$PI_CODING_AGENT_DIR`) for personal
+Copy whole feature directories into the matching Pi resource directory:
+
+- `core/skills/<skill>/` and `pi/skills/<skill>/` → `<agent-dir>/skills/<skill>/`
+- `pi/extensions/<feature>/` → `<agent-dir>/extensions/<feature>/`
+- Required shared `pi/extensions/lib/` files → `<agent-dir>/extensions/lib/`
+
+Use `~/.pi/agent/` (or `$PI_CODING_AGENT_DIR`) as `<agent-dir>` for personal
 use, or `.pi/` for a project. Read each item's docs for dependencies and
-preserve sibling paths, including shared `pi/extensions/lib/` files and
-companion skills. External tools and accounts are managed separately.
+preserve sibling paths and companion skills. External tools and accounts
+are managed separately.
 
 Compare existing files before copying. Selectively merge sections from
 [`core/AGENTS.md`](core/AGENTS.md), [`pi/AGENTS.md`](pi/AGENTS.md) and

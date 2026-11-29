@@ -1,4 +1,4 @@
-// Direct: node agent/extensions/no-sleep/tests/test.mjs; repository: npm test.
+// Direct: node pi/extensions/no-sleep/tests/test.mjs; repository: npm test.
 // Real Pi extension loading and handlers; only native process creation is mocked.
 import assert from "node:assert/strict";
 import childProcess, { execFileSync } from "node:child_process";
