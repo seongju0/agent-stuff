@@ -39,13 +39,13 @@ Use a fresh child for each applicable stage when coding-subagent tools are avail
 
 ### Delegated-stage model defaults
 
-Follow your active harness's `deliver` stage model defaults (for example, `pi/AGENTS.md` or `agy/AGENTS.md`) for children launched by `deliver`—not the parent session or direct stage-skill invocations.
+For delegated stages, use a user-requested model first, then any configured stage default. Otherwise leave model selection to the harness.
 
-Honor explicit user model overrides first. If an explicitly requested or configured stage model is unavailable, report the affected launch as blocked rather than silently substituting another model. Model unavailability is not subagent-tool unavailability and does not trigger the parent-only fallback above.
+If an explicitly requested or configured stage model is unavailable, report the affected launch as blocked rather than silently substituting another model. Model unavailability is not subagent-tool unavailability and does not trigger the parent-only fallback above.
 
 ### Assignment context
 
-Follow global `AGENTS.md` delegation policy. In each assignment, distinguish authoritative context (Context project ID and canonical design artifact/document) and evidence/report paths from transient execution scope (worktree, exact base/revision and task-owned files, permissions and stop condition). Carry the accepted flow, caller contracts, owners/effects, decisions, exclusions and consequential unsaved deltas. Require relevant full reads; supply bounded material when project-memory tool access is unavailable.
+Follow the applicable delegation guidance. In each assignment, distinguish authoritative context (Context project ID and canonical design artifact/document) and evidence/report paths from transient execution scope (worktree, exact base/revision and task-owned files, permissions and stop condition). Carry the accepted flow, caller contracts, owners/effects, decisions, exclusions and consequential unsaved deltas. Require relevant full reads; supply bounded material when project-memory tool access is unavailable.
 
 ## 1. Parent: accept the approach — [plan](../plan/SKILL.md) if needed
 
@@ -60,7 +60,7 @@ Follow global `AGENTS.md` delegation policy. In each assignment, distinguish aut
 
 - For rough input, delegate to plan for its direction checkpoint and build-ready spec. **Before accepting either a supplied spec or the plan report**, independently check the live flow and proposed mechanisms against the shared guidance. Confirm behavior, implementation locations, non-requirements and checks are settled before build; resolve material direction/flow questions with the user rather than accepting worker confidence as readiness. Otherwise retain stated defaults and leave extras out.
 - For consequential structural choices, read [Codebase Design](../codebase-design/SKILL.md) when accepting the approach. Carry the accepted caller contract, responsibility owners, consequential effects and relevant trade-offs into stage assignments; verify they survive build and review without mandating extra architecture work or reopening settled decisions.
-- Apply global AGENTS.md task-memory policy as the delivery parent, including owner resolution and tracking opt-out. Establish the [grounding described below](#grounding-and-handoffs) before launching children.
+- When using Context, follow its own guidance for project ownership and durable memory. Establish the [grounding described below](#grounding-and-handoffs) before launching children.
 
 ## 2. [Build](../build/SKILL.md) child: implement — parent verifies
 
@@ -125,7 +125,7 @@ Verify the PR exists and targets the intended base. Report its URL and draft sta
 
 ### Durable understanding and transient execution
 
-- **Durable grounding:** the owning Context project and canonical design own shared understanding; the parent curates consequential findings under global AGENTS.md policy. Do not create a parallel comprehensive handoff ledger or a child project per stage. Keep detailed QA/review/execution evidence with its native owner, linking material conclusions and limitations rather than copying reports. Stage changes alone require no checkpoint or bookkeeping turn.
+- **Durable grounding:** the owning Context project and canonical design own shared understanding; the parent curates consequential findings under Context's own guidance. Do not create a parallel comprehensive handoff ledger or a child project per stage. Keep detailed QA/review/execution evidence with its native owner, linking material conclusions and limitations rather than copying reports. Stage changes alone require no checkpoint or bookkeeping turn.
 - **Transient execution:** keep any needed revision/worktree, resource leases, temporary permissions and report routing outside the repository, linked to authoritative context. Saved permissions are context, not renewed authorization.
 - **Tracking declined or unavailable:** disclose the limitation and use a task-specific `handoff.md` outside the repository, preferably an existing artifact location or unique `/tmp` directory. Capture objective, supported flow, decisions/exclusions/trade-offs, worktree, stage, revision scope, permissions, spec/report paths, disposition, blockers and next action; link substantive detail. Temporary files can survive compaction but not guaranteed cleanup or machine loss; a `/tmp` pointer alone is not durable preservation. A missing project-ID parameter does not justify this fallback.
 

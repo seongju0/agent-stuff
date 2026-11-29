@@ -1,9 +1,6 @@
 # agent-stuff
 
-Opinionated multi-harness agent setup for [Pi](https://pi.dev) and Antigravity
-(`agy`): portable skills and instructions under `core/`, plus harness-specific
-extensions, skills, instructions and preferences under `pi/` and `agy/`. Built
-around explicit permissions, deliberate delegation and independent review.
+Opinionated portable skills, extensions, instructions, and more.
 
 Use it as a reference, copy the parts that fit your workflow, or point your
 harness config at the checkout. There is no installer or automatic sync.
@@ -11,8 +8,8 @@ harness config at the checkout. There is no installer or automatic sync.
 ## Layout
 
 - [`core/`](core/) — Harness-agnostic skills ([`core/skills/`](core/skills/)) and base rules ([`core/AGENTS.md`](core/AGENTS.md)).
-- [`pi/`](pi/) — Pi-specific extensions ([`pi/extensions/`](pi/extensions/)), Pi-only skills ([`pi/skills/`](pi/skills/)), Pi rules ([`pi/AGENTS.md`](pi/AGENTS.md)) and example preferences ([`pi/settings.base.json`](pi/settings.base.json)).
-- [`agy/`](agy/) — Antigravity adoption guide ([`agy/README.md`](agy/README.md)), `skills.json` example ([`agy/skills.example.json`](agy/skills.example.json)) and Antigravity rules ([`agy/AGENTS.md`](agy/AGENTS.md)).
+- [`pi/`](pi/) — Pi-specific extensions ([`pi/extensions/`](pi/extensions/)), Pi-only skills ([`pi/skills/`](pi/skills/)) and example preferences ([`pi/settings.base.json`](pi/settings.base.json)).
+- [`agy/`](agy/) — Antigravity adoption guide ([`agy/README.md`](agy/README.md)) and `skills.json` example ([`agy/skills.example.json`](agy/skills.example.json)).
 
 [Context](https://github.com/seongju0/context) is an independent package for
 durable project memory and reusable knowledge, not bundled in this catalog.
@@ -34,9 +31,9 @@ preserve sibling paths and companion skills. External tools and accounts
 are managed separately.
 
 Compare existing files before copying. Selectively merge sections from
-[`core/AGENTS.md`](core/AGENTS.md), [`pi/AGENTS.md`](pi/AGENTS.md) and
-preferences from [`pi/settings.base.json`](pi/settings.base.json); do not
-replace your own instructions or settings.
+[`core/AGENTS.md`](core/AGENTS.md) and preferences from
+[`pi/settings.base.json`](pi/settings.base.json); do not replace your own
+instructions or settings.
 
 Load extensions in a new session or use `/reload` deliberately in an idle
 session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts`.
@@ -46,8 +43,8 @@ session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts
 See [`agy/README.md`](agy/README.md): register `core/skills/` in
 `~/.gemini/config/skills.json` (using [`agy/skills.example.json`](agy/skills.example.json)
 as a reference) or copy whole skill directories into `~/.gemini/config/skills/`,
-and selectively merge sections from [`core/AGENTS.md`](core/AGENTS.md) and
-[`agy/AGENTS.md`](agy/AGENTS.md) into your Antigravity rules.
+and selectively merge sections from [`core/AGENTS.md`](core/AGENTS.md) into
+your Antigravity rules.
 
 ## Portable skills (`core/skills/`)
 

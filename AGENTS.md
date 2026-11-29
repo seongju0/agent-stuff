@@ -4,8 +4,8 @@ This repository holds portable agent skills and guidance (`core/`), plus
 harness-specific extensions, plugins, skills, optional guidance and example
 preferences for Pi (`pi/`) and Antigravity (`agy/`). Installed harness files,
 sessions, credentials and workplace additions are not development targets.
-`core/AGENTS.md`, `pi/AGENTS.md` and `agy/AGENTS.md` are consumer guidance to
-selectively integrate into an existing file, not replacements to install.
+`core/AGENTS.md` is consumer guidance to selectively integrate into an existing
+file, not a replacement to install.
 
 - Edit reusable source under `core/`, `pi/` and `agy/`, not live agent directories.
 - Keep the root README as the catalog. Document what to copy or register,

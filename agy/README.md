@@ -20,7 +20,7 @@ Alternatively, copy whole skill directories from `core/skills/` into `~/.gemini/
 
 ## Rules
 
-Selectively merge sections from [`../core/AGENTS.md`](../core/AGENTS.md) and [`AGENTS.md`](AGENTS.md) into your Antigravity global rules (`~/.gemini/GEMINI.md` or `~/.gemini/config/rules/`). Do not replace existing personal or workplace rules.
+Selectively merge sections from [`../core/AGENTS.md`](../core/AGENTS.md) into your Antigravity global rules (`~/.gemini/GEMINI.md` or `~/.gemini/config/rules/`). Do not replace existing personal or workplace rules.
 
 ## Standalone plugins
 
