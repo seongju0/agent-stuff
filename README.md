@@ -93,7 +93,8 @@ reference does not start Implement; stage workflows and permissions remain separ
 
 `peer-review` requires sibling `review`, `codebase-design`, `walkthrough` and
 `implement/` (including both shared references), plus PR/source access. Reports
-explain practical findings and draft `[fix]`/`[nit]` review comments without
+explain practical findings and draft action-first `[severity-fix]`/`[severity-nit]`
+review comments, with separate `[flag]` questions and `[note]` context, without
 posting them. Temporary source-only review worktrees and scoped local execution
 use the external `qa-toolkit` skill plus project-native guidance; runtime setup
 is not bundled. Walkthrough's `references/pr-walkthrough.md` guides chat-first
