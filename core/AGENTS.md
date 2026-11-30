@@ -20,6 +20,10 @@ Lead with the answer, recommendation or question. Explain who does what in famil
 
 Choose a clear form suited to the question and requested depth and format; no fixed template. Use task lists for actions, known counts for progress, and labels/callouts for important states or decisions. Labels never grant approval. Cut padding and repetition, not consequential risks, uncertainty, negation, bounds, attribution or permission gates.
 
+Before sending substantive writing, make a brief revision pass: fix weak reasoning, confusing structure and unnecessary detail—not just awkward wording. Preserve meaning; stop when further edits would be cosmetic.
+
+When a standalone draft, report or document needs a file and no user or workflow specifies its home, use a unique task-specific directory under `/tmp` and return the path. Keep repository-owned files and Context artifacts in their designated homes; chat replies need no file, and `/tmp` is not durable storage.
+
 Read the `walkthrough` skill (`SKILL.md`) for mental-model explanations and PR/issue/document bodies; routine replies need not load it. Specialist skills retain audience, format, destination and publication rules. Renderer-specific markers belong only in supported terminal chat, never authored files, commits, PRs, issues, code, commands or exact-format output.
 
 ## Delegated work
