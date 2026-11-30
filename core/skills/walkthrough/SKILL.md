@@ -11,11 +11,16 @@ When explaining a PR or its changes, also read [PR walkthroughs](references/pr-w
 
 ## Approach
 
-- Start with the central idea and a concrete user situation. Explain purpose and behavior before implementation names; use familiar, precise words, name who does what and define unfamiliar terms.
+- Start with the central idea and a concrete user situation. Explain purpose and behavior before implementation names. Name who does what; clarify vague references and abstract noun stacks, but preserve exact domain/API terms and define unfamiliar ones.
 - Answer the current question. A follow-up usually needs the missing distinction or new information, not another complete overview. Match requested depth; omit incidental plumbing, file inventories and repeated summaries.
 - When multiple parts interact, follow one representative action from entry to outcome. Connect the important callers, decisions, state changes, effects and failure boundaries. Use code names where they help navigation; a localized change may need only a sentence.
-- Ground explanations in the conversation and relevant sources. Distinguish implemented behavior, proposed changes and unverified concerns. Keep consequential constraints and uncertainty beside the step they affect. Explain a risk’s practical trigger and consequence before promoting it as a reason for more work.
-- Keep prose short and concrete, with one reader question per block. Use lists for independent rules, tables for comparisons and flows for sequences. State non-goals only where scope could plausibly be misunderstood; avoid repeated caveats.
+- Ground explanations in the conversation and relevant sources. Distinguish implemented behavior, proposed changes and unverified concerns. Never invent actors, causes or mechanisms for specificity; passive voice is fine when the actor is unknown. Keep consequential constraints and uncertainty beside the step they affect. Explain a risk’s practical trigger and consequence before promoting it as a reason for more work.
+- Give each block one reader question. Use lists for independent rules, tables for comparisons and flows for sequences. Replace generic praise with behavior, conditions or limits; cut empty framing and repeated explanations, not useful safety pointers in required sections. State non-goals where scope could be misunderstood. Edit for meaning, not word or punctuation blacklists.
+
+For example (hypothetical facts, not product claims):
+- “Upload failure retry execution is performed by the worker” → “The worker retries failed uploads.”
+- “Jobs might potentially fail for unconfirmed reasons” → “Jobs may fail; the cause is unknown”—not an invented timeout.
+- Keep “Do not publish without approval”; “Publish after review” changes the gate.
 
 ## Illustrations
 
@@ -48,4 +53,4 @@ Use fenced Mermaid where the destination supports it; do not require a rendering
 
 Explain directly in the current chat unless the request or active workflow names another destination; do not create a file or open another view merely to present it. Specialist skills retain audience, required format and publication permissions. Preserve machine-readable contracts and keep terminal-only markers out of authored outputs.
 
-Lead with the useful answer, result, blocker or decision. Include the proof and remaining limits that matter, not a tool-call diary or exhaustive inventory. Before sending, check that restructuring preserved every material contract and limit. Concise means low reading effort, not minimum words.
+Lead with the useful answer, result, blocker or decision. Include the proof and remaining limits that matter, not a tool-call diary or exhaustive inventory. Before sending, check that editing preserved every material contract and limit, including negation, uncertainty, bounds, attribution and permission gates. Concise means low reading effort, not minimum words.

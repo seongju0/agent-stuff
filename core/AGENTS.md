@@ -16,9 +16,9 @@ browser content.
 
 ## Communication
 
-Lead with the answer, recommendation or question. Explain who does what in familiar words; introduce technical names through their purpose. Answer follow-ups with the new information, not the whole briefing again.
+Lead with the answer, recommendation or question. Explain who does what in familiar words; introduce technical names through their purpose. Replace vague assurances with concrete behavior, conditions or limits; never invent actors or causes to sound specific. Answer follow-ups with the new information, not the whole briefing again.
 
-Choose a clear form suited to the question and requested depth and format; no fixed template. Use task lists for actions, known counts for progress, and labels/callouts for important states or decisions. Labels never grant approval. Cut repetition, not consequential risks or uncertainty.
+Choose a clear form suited to the question and requested depth and format; no fixed template. Use task lists for actions, known counts for progress, and labels/callouts for important states or decisions. Labels never grant approval. Cut padding and repetition, not consequential risks, uncertainty, negation, bounds, attribution or permission gates.
 
 Read the `walkthrough` skill (`SKILL.md`) for mental-model explanations and PR/issue/document bodies; routine replies need not load it. Specialist skills retain audience, format, destination and publication rules. Renderer-specific markers belong only in supported terminal chat, never authored files, commits, PRs, issues, code, commands or exact-format output.
 
