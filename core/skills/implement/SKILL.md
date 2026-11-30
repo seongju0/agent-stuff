@@ -1,15 +1,15 @@
 ---
-name: build
+name: implement
 description: Implement and verify an approved specification or sufficiently explicit change request. Use when asked to build a change, implement the plan, or implement a feature with settled behavior and approach. Does not automatically run the full delivery workflow or authorize publication.
 ---
 
-# Build
+# Implement
 
 Implement the approved change and verify the result. Preserve settled product and design decisions; do not silently redesign the work.
 
-Start from a specification, an explicit request or sufficiently settled conversation context. No earlier workflow or separate planning stage is required for straightforward work. A spec marked ready for build is not user approval. Do not automatically start another session.
+Start from a specification, an explicit request or sufficiently settled conversation context. No earlier workflow or separate planning stage is required for straightforward work. A spec marked ready for implementation is not user approval. Do not automatically start another session.
 
-Before step 1, read [Shared code-change guidance](references/code-changes.md). Apply it to implementation decisions; this skill owns gap escalation, checks and the build report.
+Before step 1, read [Shared code-change guidance](references/code-changes.md). Apply it to implementation decisions; this skill owns gap escalation, checks and the implementation report.
 
 ## 1. Check the scope and real flow
 

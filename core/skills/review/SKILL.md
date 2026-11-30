@@ -7,7 +7,7 @@ description: Review code changes for correctness, regressions, conventions, main
 
 Review the requested change without editing files. If no scope is given, review staged and unstaged changes against `HEAD`.
 
-Before step 1, read [Shared code-change guidance](../build/references/code-changes.md). Apply it independently to the actual change; this skill owns findings, severity, questions and the test audit.
+Before step 1, read [Shared code-change guidance](../implement/references/code-changes.md). Apply it independently to the actual change; this skill owns findings, severity, questions and the test audit.
 
 ## 1. Establish intent and scope
 
@@ -50,7 +50,7 @@ Decline speculative extras instead of making them findings or questions. Disting
 
 ## 4. Test review
 
-For every Test review, read the [shared testing policy](../build/references/testing.md), including when no tests changed. Audit every changed test on the first pass, not just missing coverage; judge distinct regression protection rather than test volume.
+For every Test review, read the [shared testing policy](../implement/references/testing.md), including when no tests changed. Audit every changed test on the first pass, not just missing coverage; judge distinct regression protection rather than test volume.
 
 - **Trace the claimed guarantee.** Check caller-to-outcome and consumer contracts against the actual setup and assertions. Do not demand browser coverage without a browser-facing contract.
 - **Audit meaningful mocks.** For internal decision, writer or orchestration stubs, name the wrong behavior that still passes because the stub bypasses the claimed guarantee. Mock use alone does not make a test tautological.

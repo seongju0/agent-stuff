@@ -26,7 +26,7 @@ Keep source inspection separate from executing the PR:
 
 ## Evaluate
 
-Apply Review's correctness, trust-boundary, compatibility, failure and test checks, and Codebase Design's ownership/caller-contract guidance. Use the [shared code-change guidance](../build/references/code-changes.md) required by Review for necessity and principle-based reasoning; do not maintain a separate PR rubric.
+Apply Review's correctness, trust-boundary, compatibility, failure and test checks, and Codebase Design's ownership/caller-contract guidance. Use the [shared code-change guidance](../implement/references/code-changes.md) required by Review for necessity and principle-based reasoning; do not maintain a separate PR rubric.
 
 Keep small PRs single-agent. Delegate a coherent flow or specialist concern only when it saves work or adds scrutiny, following the host's delegation rules. Supply pinned scope, intent, exclusions and required skill paths; workers remain read-only. The parent verifies and deduplicates their evidence before reporting. No fixed panel or per-file fan-out.
 

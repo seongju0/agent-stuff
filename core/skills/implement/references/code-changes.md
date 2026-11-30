@@ -1,6 +1,6 @@
 # Shared code-change guidance
 
-Use this guidance when planning, implementing, reviewing or delivering code changes. Reading it does not start Build or another workflow. The active stage retains its scope, permissions, decisions and output requirements; these are reasoning tools, not mandatory report headings or a checklist for every helper.
+Use this guidance when planning, implementing, reviewing or delivering code changes. Reading it does not start Implement or another workflow. The active stage retains its scope, permissions, decisions and output requirements; these are reasoning tools, not mandatory report headings or a checklist for every helper.
 
 ## Trace the supported outcome
 

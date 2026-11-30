@@ -1,6 +1,6 @@
 # Shared testing policy
 
-Use this policy when planning, writing or reviewing tests. Reading it does not start build or any other stage workflow; the active stage keeps its own planning, audit and reporting duties. Honor explicit project checks and test constraints; surface conflicts rather than ignoring them.
+Use this policy when planning, writing or reviewing tests. Reading it does not start implement or any other stage workflow; the active stage keeps its own planning, audit and reporting duties. Honor explicit project checks and test constraints; surface conflicts rather than ignoring them.
 
 **Maximize confidence per scenario, not test count.** Every changed test must protect a named behavior and catch a plausible regression that cheaper retained coverage misses. Retained coverage may suffice.
 

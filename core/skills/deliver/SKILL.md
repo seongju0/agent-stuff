@@ -7,7 +7,7 @@ description: "Deliver an approved specification or sufficiently explicit change 
 
 Own the delivery loop for a specification, rough plan or sufficiently explicit request. The parent integrates and verifies; fresh subagents perform each applicable stage. This skill orchestrates, not replaces, the stage skills.
 
-Before stage 1, read [Shared code-change guidance](../build/references/code-changes.md). Apply it when accepting the approach, checking integration and resolving findings; this skill owns stage gates and publication authority.
+Before stage 1, read [Shared code-change guidance](../implement/references/code-changes.md). Apply it when accepting the approach, checking integration and resolving findings; this skill owns stage gates and publication authority.
 
 ## Workflow at a glance
 
@@ -16,10 +16,10 @@ deliver parent — owns decisions, integration and verification
 │
 ├─ 1. Accept scope and approach
 │     └─ plan child, only if the specification needs refinement
-├─ 2. build child → parent verifies implementation and checks
+├─ 2. implement child → parent verifies implementation and checks
 ├─ 3. review child → parent assesses the report and coverage
 ├─ 4. Parent resolves findings
-│     └─ fresh build child, only if fixes are accepted
+│     └─ fresh implement child, only if fixes are accepted
 │           └─ rerun checks; focused review for material changes
 ├─ 5. draft-pr child → parent audits the published draft PR
 └─ 6. Parent reports the outcome and stops
@@ -54,20 +54,20 @@ Follow the applicable delegation guidance. In each assignment, distinguish autho
 - Read the request, specification, repository instructions and relevant code/tests. Establish the outcome, supported flow, exclusions, accepted trade-offs, checks, branch/worktree, dependencies and permissions. Preserve settled product decisions; ask only about material ambiguity or unsafe prerequisites.
 - An explicit user request to run the delivery workflow—including a natural-language request such as “deliver this plan”—authorizes scoped implementation, review/remediation, commits, push and a draft PR. Merely loading or mentioning this skill does not grant publication permission. More restrictive instructions still apply. Do not stage unrelated work, force-push, merge, deploy, enable flags or alter external trackers without separate authorization. Preserve credentials, data and other owners' work.
 - Stay in the current session/worktree unless requested otherwise. For a requested new worktree, follow repository guidance, refresh/verify the base and use an unoccupied branch/path. Never reset or steal another owner's checkout.
-- For stacked work, read [Stack foundations](../build/references/stack-foundations.md) and the upstream `gh-stack` skill during preparation. Establish helper tracking and worktree ownership before implementation; include the verified stack/base/owners in stage assignments and serialize stack mutations across the clone.
+- For stacked work, read [Stack foundations](../implement/references/stack-foundations.md) and the upstream `gh-stack` skill during preparation. Establish helper tracking and worktree ownership before implementation; include the verified stack/base/owners in stage assignments and serialize stack mutations across the clone.
 
 ### Approach and readiness
 
-- For rough input, delegate to plan for its direction checkpoint and build-ready spec. **Before accepting either a supplied spec or the plan report**, independently check the live flow and proposed mechanisms against the shared guidance. Confirm behavior, implementation locations, non-requirements and checks are settled before build; resolve material direction/flow questions with the user rather than accepting worker confidence as readiness. Otherwise retain stated defaults and leave extras out.
-- For consequential structural choices, read [Codebase Design](../codebase-design/SKILL.md) when accepting the approach. Carry the accepted caller contract, responsibility owners, consequential effects and relevant trade-offs into stage assignments; verify they survive build and review without mandating extra architecture work or reopening settled decisions.
+- For rough input, delegate to plan for its direction checkpoint and implementation-ready spec. **Before accepting either a supplied spec or the plan report**, independently check the live flow and proposed mechanisms against the shared guidance. Confirm behavior, implementation locations, non-requirements and checks are settled before implementation; resolve material direction/flow questions with the user rather than accepting worker confidence as readiness. Otherwise retain stated defaults and leave extras out.
+- For consequential structural choices, read [Codebase Design](../codebase-design/SKILL.md) when accepting the approach. Carry the accepted caller contract, responsibility owners, consequential effects and relevant trade-offs into stage assignments; verify they survive implementation and review without mandating extra architecture work or reopening settled decisions.
 - When using Context, follow its own guidance for project ownership and durable memory. Establish the [grounding described below](#grounding-and-handoffs) before launching children.
 
-## 2. [Build](../build/SKILL.md) child: implement — parent verifies
+## 2. [Implement](../implement/SKILL.md) child: implement — parent verifies
 
-**Assignment:** Give a fresh build child the accepted scope and require [build](../build/SKILL.md), including its testing policy and final report.
+**Assignment:** Give a fresh implement child the accepted scope and require [implement](../implement/SKILL.md), including its testing policy and final report.
 
 **Parent verification:**
-- Inspect the integrated diff, confirmed gaps/spec conflicts and test delta against the build skill's necessity, design and test policies. Worker confidence or completion alone is not verification. Treat out-of-scope hardening as a deviation to resolve, not a harmless improvement to retain by default.
+- Inspect the integrated diff, confirmed gaps/spec conflicts and test delta against the implement skill's necessity, design and test policies. Worker confidence or completion alone is not verification. Treat out-of-scope hardening as a deviation to resolve, not a harmless improvement to retain by default.
 - Run or independently confirm relevant checks, including affected retained acceptance specs before publication, even for shared copy/components.
 - Honor environment ownership, DB isolation and external-service mocks. Never run children concurrently against shared databases, competing branch operations or the same files; never let them independently reset, migrate or seed shared data. An unsafe test environment is a blocker, not permission to use shared or real data.
 - Distinguish mocked regressions from separately authorized real integration acceptance. Report commands actually run and results, not merely starts or worker claims.
@@ -87,7 +87,7 @@ Use one fresh, read-only review child after integration. Supply:
 
 Before treating accumulated clean reports as integrated approval, confirm the whole affected flow—including backend writers, existing consumers and newly admitted variants—was actually reviewed somewhere. Technology-focused or patch-only reviews may supplement but do not automatically substitute for that coverage. Use a second reviewer only for a distinct material risk or required project review, not automatic fan-out.
 
-## 4. Parent: resolve findings — [build](../build/SKILL.md) child if fixes are accepted
+## 4. Parent: resolve findings — [implement](../implement/SKILL.md) child if fixes are accepted
 
 ### Disposition
 
@@ -97,7 +97,7 @@ Before treating accumulated clean reports as integrated approval, confirm the wh
 
 ### Remediation, only if fixes are accepted
 
-Record the report and disposition, then delegate accepted fixes to a fresh remediation child—not the builder or reviewer. Supply the spec, prior reports and exact accepted scope. Skip remediation when no fixes are accepted.
+Record the report and disposition, then delegate accepted fixes to a fresh remediation child—not the implementer or reviewer. Supply the spec, prior reports and exact accepted scope. Skip remediation when no fixes are accepted.
 
 ### Verify or stop
 

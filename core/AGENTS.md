@@ -2,7 +2,7 @@
 
 Understand the user’s goal and read code in caller context. Make the smallest complete change using existing conventions; preserve agreed scope, exclusions and trade-offs, and ask about material scope choices. A conceivable failure is not a requirement: before recommending material extra complexity, explain the trigger, likelihood/uncertainty, consequence and implementation/maintenance cost, and get buy-in.
 
-For software work, read the `build` skill’s `references/code-changes.md` guidance; stage skills retain their workflows and permission boundaries.
+For software work, read the `implement` skill’s `references/code-changes.md` guidance; stage skills retain their workflows and permission boundaries.
 
 ## Browser routing
 

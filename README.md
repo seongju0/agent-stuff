@@ -64,27 +64,32 @@ session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts
 
 | Skill | Purpose |
 | --- | --- |
-| [build](core/skills/build/SKILL.md) | Implement and verify a settled change |
 | [checkout](core/skills/checkout/SKILL.md) | Cache and refresh repositories for inspection |
 | [codebase-design](core/skills/codebase-design/SKILL.md) | Define boundaries, ownership and caller contracts |
 | [deliver](core/skills/deliver/SKILL.md) | Implementation, independent review and draft PR |
 | [draft-pr](core/skills/draft-pr/SKILL.md) | Create draft PRs and refine existing titles and descriptions |
+| [implement](core/skills/implement/SKILL.md) | Implement and verify a settled change |
 | [peer-review](core/skills/peer-review/README.md) | Evaluate a PR using the shared review and pragmatic design standards |
-| [plan](core/skills/plan/SKILL.md) | Produce a codebase-verified, build-ready implementation plan |
+| [plan](core/skills/plan/SKILL.md) | Produce a codebase-verified, implementation-ready plan |
 | [review](core/skills/review/SKILL.md) | Review correctness, regressions and tests |
 | [to-linear](core/skills/to-linear/SKILL.md) | Turn detailed plans into clear Linear projects, documents and scoped issues; keep shared decisions aligned |
 | [walkthrough](core/skills/walkthrough/SKILL.md) | Explain behavior and architecture clearly, with shared illustrations and PR walkthrough guidance |
 | [writing-skills](core/skills/writing-skills/SKILL.md) | Author focused skills |
 
-`plan`, `build`, `review` and `deliver` read the shared
-[`code-changes.md`](core/skills/build/references/code-changes.md) reference for
+`implement` replaces `build`. When adopting the rename, copy or link the whole
+`implement/` directory and remove the old `build` discovery entry. Update any
+local skill paths and stage instructions to use `implement`; no alias or automatic
+migration is provided.
+
+`plan`, `implement`, `review` and `deliver` read the shared
+[`code-changes.md`](core/skills/implement/references/code-changes.md) reference for
 caller/consumer reasoning, scope, necessity and practical use of engineering
-principles. Keep the whole sibling `build/` directory, which also owns the shared
-[`testing.md`](core/skills/build/references/testing.md) policy. Reading either
-reference does not start Build; stage workflows and permissions remain separate.
+principles. Keep the whole sibling `implement/` directory, which also owns the shared
+[`testing.md`](core/skills/implement/references/testing.md) policy. Reading either
+reference does not start Implement; stage workflows and permissions remain separate.
 
 `peer-review` requires sibling `review`, `codebase-design`, `walkthrough` and
-`build/` (including both shared references), plus PR/source access. Reports
+`implement/` (including both shared references), plus PR/source access. Reports
 explain practical findings and draft `[fix]`/`[nit]` review comments without
 posting them. Temporary source-only review worktrees and scoped local execution
 use the external `qa-toolkit` skill plus project-native guidance; runtime setup

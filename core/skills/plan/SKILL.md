@@ -1,15 +1,15 @@
 ---
 name: plan
-description: Settle an approach and produce a codebase-verified, build-ready implementation plan. Use when asked to plan or design a software change, settle a technical approach, or make it ready for implementation. Stops at the specification; does not automatically build or deliver.
+description: Settle an approach and produce a codebase-verified, implementation-ready plan. Use when asked to plan or design a software change, settle a technical approach, or make it ready for implementation. Stops at the specification; does not automatically implement or deliver.
 ---
 
 # Plan
 
-Decide what to build and write an implementation plan a smaller model can implement in a fresh session. Resolve the architecture, product choices and core behavior rather than leaving the builder to guess. Use detail to remove ambiguity, not add speculative scope. Stop before implementation.
+Decide what to build and write an implementation plan a smaller model can implement in a fresh session. Resolve the architecture, product choices and core behavior rather than leaving the implementer to guess. Use detail to remove ambiguity, not add speculative scope. Stop before implementation.
 
 Start from research, a direct request or settled conversation context; no earlier workflow or document is required. Preserve settled decisions. Delegate bounded research or specification work when useful, but own the final plan. Do not automatically start another session.
 
-Before step 1, read [Shared code-change guidance](../build/references/code-changes.md). Apply it to the proposed approach; this skill owns direction, specification and readiness.
+Before step 1, read [Shared code-change guidance](../implement/references/code-changes.md). Apply it to the proposed approach; this skill owns direction, specification and readiness.
 
 ## 1. Agree the direction
 
@@ -33,7 +33,7 @@ Read these guides when they apply:
 
 ## 3. Record what stays out
 
-Apply the shared guidance's necessity test to each proposed mechanism, including revisions from research or review. Record notable exclusions as **considered-but-omitted**, so build does not add them. Keep entries brief; do not create an inventory of imagined failures or questions. Raise recommended material hardening as a flow question and get agreement before including it.
+Apply the shared guidance's necessity test to each proposed mechanism, including revisions from research or review. Record notable exclusions as **considered-but-omitted**, so implementation does not add them. Keep entries brief; do not create an inventory of imagined failures or questions. Raise recommended material hardening as a flow question and get agreement before including it.
 
 **This does not waive authorization, malformed-input rejection at a trust boundary, privacy/PHI, money or data integrity on a real path, however uncommon.** UI behavior is not enforcement.
 
@@ -41,7 +41,7 @@ Apply the shared guidance's necessity test to each proposed mechanism, including
 
 Make the spec self-contained. State the objective, current and intended behavior, scope, exclusions and settled decisions. Include the repository/worktree, references and permissions; do not rely on “as discussed.”
 
-Verify existing paths, symbols, interfaces and test commands. Mark new files and symbols as proposed. Resolve implementation-critical uncertainties; do not leave core locations as candidates for the builder to discover.
+Verify existing paths, symbols, interfaces and test commands. Mark new files and symbols as proposed. Resolve implementation-critical uncertainties; do not leave core locations as candidates for the implementer to discover.
 
 Give ordered steps. For each substantial step, name:
 
@@ -53,11 +53,11 @@ Give ordered steps. For each substantial step, name:
 
 For consequential structural choices, name the owners and what genuinely varies; show a small code-shape sketch or diagram. Resolve the structure without prescribing every local helper or writing a speculative full implementation. Cover concurrency, cancellation, retries, compatibility and migrations only when the actual change needs them.
 
-The builder may choose routine syntax and formatting, not architecture or intended semantics. Replace vague directions such as “handle errors,” “add tests” or “update callers” with the specific behavior, failure or caller involved.
+The implementer may choose routine syntax and formatting, not architecture or intended semantics. Replace vague directions such as “handle errors,” “add tests” or “update callers” with the specific behavior, failure or caller involved.
 
 ## 5. Test plan
 
-When writing the Test plan, read the [shared testing policy](../build/references/testing.md). Plan once for the whole change, from the user-visible flow inward; retained coverage may suffice.
+When writing the Test plan, read the [shared testing policy](../implement/references/testing.md). Plan once for the whole change, from the user-visible flow inward; retained coverage may suffice.
 
 - **Scenarios:** for each representative caller-level scenario, name the spec file, setup, trigger, asserted outcome/readback and regression it catches. Extend an existing spec first. Select supported actors, client types and versions where semantics differ; assert changed consumer decisions through those consumers, not just the new operation's success.
 - **Execution:** name the workflow/spec that owns the proof and its real/stubbed boundaries. Note optional same-run capture for browser workflows; follow the shared policy's browser/backend split.
@@ -67,12 +67,12 @@ When writing the Test plan, read the [shared testing policy](../build/references
 
 ## 6. Return the plan and stop
 
-Scale detail to the task, but keep what the builder needs to implement it. Include relevant risks, prerequisites and unresolved decisions. An acceptance checklist can help; the sections above are not a mandatory document template.
+Scale detail to the task, but keep what the implementer needs to implement it. Include relevant risks, prerequisites and unresolved decisions. An acceptance checklist can help; the sections above are not a mandatory document template.
 
-Mark the spec **ready for build** only when implementation-critical decisions and locations are resolved. Otherwise mark it **blocked** and name what must be decided or verified. Readiness is not user approval or permission to implement.
+Mark the spec **ready for implementation** only when implementation-critical decisions and locations are resolved. Otherwise mark it **blocked** and name what must be decided or verified. Readiness is not user approval or permission to implement.
 
-An unanswered flow question blocks only if its answer changes the core design. Otherwise state the default and omit the extra handling. End with a build handoff: approved direction, execution order, commands and expected results, prohibited changes (including omitted safeguards and tests outside the plan), final report requirements and stop condition.
+An unanswered flow question blocks only if its answer changes the core design. Otherwise state the default and omit the extra handling. End with an implementation handoff: approved direction, execution order, commands and expected results, prohibited changes (including omitted safeguards and tests outside the plan), final report requirements and stop condition.
 
 Present the spec in conversation unless the user or workflow names another destination. Under delegation, return the spec body and relevant context for the parent to curate. When delegated through deliver, return the complete stage report through the active harness's subagent reporting mechanism without a duplicate report file.
 
-The standalone owner or parent preserves the reusable implementation plan in one authoritative home; inline presentation alone is not preservation. Stop after the spec; do not automatically invoke the `build` skill.
+The standalone owner or parent preserves the reusable implementation plan in one authoritative home; inline presentation alone is not preservation. Stop after the spec; do not automatically invoke the `implement` skill.
