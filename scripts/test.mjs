@@ -82,13 +82,13 @@ try {
   const skills = loadSkills({ cwd: scratch, agentDir: env.PI_CODING_AGENT_DIR, skillPaths: [join(env.PI_CODING_AGENT_DIR, "skills")], includeDefaults: false });
   assert.deepEqual(skills.diagnostics, []);
   assert.equal(skills.skills.length, skillDirs.length);
-  for (const name of ["plan", "draft-pr", "peer-review", "to-linear", "implement"]) {
+  for (const name of ["plan", "research", "draft-pr", "peer-review", "to-linear", "implement"]) {
     const renamed = skills.skills.filter(skill => skill.name === name);
     assert.equal(renamed.length, 1, `Copied catalog exposes exactly one ${name} skill`);
     assert.equal(renamed[0].filePath, join(env.PI_CODING_AGENT_DIR, "skills", name, "SKILL.md"));
     assert.equal(renamed[0].disableModelInvocation, false);
   }
-  assert.ok(!skills.skills.some(skill => ["design", "open-pr", "research", "linear-issues", "build"].includes(skill.name)), "Retired skill names are not copied as aliases");
+  assert.ok(!skills.skills.some(skill => ["design", "open-pr", "linear-issues", "build"].includes(skill.name)), "Retired skill names are not copied as aliases");
   console.log(`PASS: all ${skills.skills.length} copied skills (${coreSkillDirs.length} core + ${piSkillDirs.length} Pi) load.`);
 
   // Shared guidance must survive whole-directory adoption, not resolve only

@@ -13,7 +13,7 @@ Before step 1, read [Shared code-change guidance](../implement/references/code-c
 
 ## 1. Agree the direction
 
-Read research reports and their primary sources, not just summaries. Separate verified facts from assumptions. Then give a short direction checkpoint:
+Read relevant research reports (when present) and primary sources, not just summaries; run targeted research only for material evidence gaps. Separate verified facts from assumptions. Then give a short direction checkpoint:
 
 - **Outcome:** what changes for the user and how success will be checked.
 - **Approach:** trace one real operation through the live code from entry to outcome. Identify what varies and who owns the decisions, data and effects before choosing files or classes.
@@ -75,4 +75,4 @@ An unanswered flow question blocks only if its answer changes the core design. O
 
 Present the spec in conversation unless the user or workflow names another destination. Under delegation, return the spec body and relevant context for the parent to curate. When delegated through deliver, return the complete stage report through the active harness's subagent reporting mechanism without a duplicate report file.
 
-The standalone owner or parent preserves the reusable implementation plan in one authoritative home; inline presentation alone is not preservation. Stop after the spec; do not automatically invoke the `implement` skill.
+The standalone owner or parent preserves substantive specs, including useful blocked drafts, in one authoritative home; inline presentation alone is not preservation. Follow the host's memory ownership rules: save or update a design artifact under the attached Context owner, or use Markdown in a unique task-specific `/tmp` directory when genuinely unattached, disclosing temporary durability. If attached writes are unavailable, disclose the gap rather than claiming a save or silently switching homes; under delegation, the parent saves the result. Preliminary direction questions need not create an artifact; preserve blocked drafts under the host's artifact rules without replacing approved direction. Saving does not authorize knowledge promotion. Stop after the spec; do not automatically invoke the `implement` skill.

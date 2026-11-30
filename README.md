@@ -71,10 +71,13 @@ session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts
 | [implement](core/skills/implement/SKILL.md) | Implement and verify a settled change |
 | [peer-review](core/skills/peer-review/README.md) | Evaluate a PR using the shared review and pragmatic design standards |
 | [plan](core/skills/plan/SKILL.md) | Produce a codebase-verified, implementation-ready plan |
+| [research](core/skills/research/SKILL.md) | Gather primary-source evidence and preserve findings that can inform planning |
 | [review](core/skills/review/SKILL.md) | Review correctness, regressions and tests |
 | [to-linear](core/skills/to-linear/SKILL.md) | Turn detailed plans into clear Linear projects, documents and scoped issues; keep shared decisions aligned |
 | [walkthrough](core/skills/walkthrough/SKILL.md) | Explain behavior and architecture clearly, with shared illustrations and PR walkthrough guidance |
 | [writing-skills](core/skills/writing-skills/SKILL.md) | Author focused skills |
+
+Adopt `research` by copying or symlinking its whole directory as described above; it is standalone, with no sibling-skill or Context runtime dependency. Research is optional before planning: both skills use an attached Context owner's research/design artifacts when available, otherwise unique temporary Markdown under `/tmp` when genuinely unattached—not repository notes by default.
 
 `implement` replaces `build`. When adopting the rename, copy or link the whole
 `implement/` directory and remove the old `build` discovery entry. Update any
