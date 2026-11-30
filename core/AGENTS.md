@@ -14,6 +14,10 @@ the upstream workflow for browser control and authentication; keep secrets out
 of commands and reports. Use `web_search` for public research, not private
 browser content.
 
+## Terminal lifecycle
+
+Before creating, inspecting or managing Rex terminals or processes, read the `rex-lifecycle` skill alongside the upstream `rex` skill. Clean up task-owned temporary resources when finished; leave user-managed consoles and persistent sessions open unless asked to close them.
+
 ## Communication
 
 Lead with the answer, recommendation or question. Explain who does what in familiar words; introduce technical names through their purpose. Replace vague assurances with concrete behavior, conditions or limits; never invent actors or causes to sound specific. Answer follow-ups with the new information, not the whole briefing again.

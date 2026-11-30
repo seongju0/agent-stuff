@@ -72,10 +72,13 @@ session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts
 | [peer-review](core/skills/peer-review/README.md) | Evaluate a PR using the shared review and pragmatic design standards |
 | [plan](core/skills/plan/SKILL.md) | Produce a codebase-verified, implementation-ready plan |
 | [research](core/skills/research/SKILL.md) | Gather primary-source evidence and preserve findings that can inform planning |
+| [rex-lifecycle](core/skills/rex-lifecycle/SKILL.md) | Supplement upstream Rex with task-owned terminal cleanup and console/service retention rules |
 | [review](core/skills/review/SKILL.md) | Review correctness, regressions and tests |
 | [to-linear](core/skills/to-linear/SKILL.md) | Turn detailed plans into clear Linear projects, documents and scoped issues; keep shared decisions aligned |
 | [walkthrough](core/skills/walkthrough/SKILL.md) | Explain behavior and architecture clearly, with shared illustrations and PR walkthrough guidance |
 | [writing-skills](core/skills/writing-skills/SKILL.md) | Author focused skills |
+
+Adopt `rex-lifecycle` by copying or symlinking its whole directory into the shared skill root, then merge the **Terminal lifecycle** section from `core/AGENTS.md` into both harnesses' personal guidance. It requires the external Rex app/CLI and upstream `rex` skill, installed through their owner; neither is bundled or modified here. Pi discovers the shared root automatically; Antigravity needs the registration above. This is supplemental guidance, not an automatic cleanup hook or a replacement command reference. It does not authorize a sweep of pre-existing terminals.
 
 Adopt `research` by copying or symlinking its whole directory as described above; it is standalone, with no sibling-skill or Context runtime dependency. Research is optional before planning: both skills use an attached Context owner's research/design artifacts when available, otherwise unique temporary Markdown under `/tmp` when genuinely unattached—not repository notes by default.
 
