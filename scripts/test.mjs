@@ -45,7 +45,7 @@ try {
   const loaded = await discoverAndLoadExtensions([], scratch, env.PI_CODING_AGENT_DIR);
   assert.deepEqual(loaded.errors, []);
   assert.deepEqual(loaded.extensions.map(extension => extension.path).sort(), extensions.map(path => join(env.PI_CODING_AGENT_DIR, "extensions", basename(path), "index.ts")).sort());
-  assert.ok(!loaded.extensions.some(extension => extension.tools.has("context_project_recap")), "Catalog does not bundle Context");
+  assert.ok(!loaded.extensions.some(extension => extension.tools.has("context_recap")), "Catalog does not bundle Context");
   assert.ok(!extensions.some(path => basename(path) === "context"));
   const taskExt = loaded.extensions.filter(extension => extension.tools.has("task"));
   assert.equal(taskExt.length, 1);
@@ -71,7 +71,7 @@ try {
     const contextEntry = join(resolve(process.env.CONTEXT_PACKAGE_DIR), "src/pi/index.ts");
     const integrated = await discoverAndLoadExtensions([contextEntry], scratch, env.PI_CODING_AGENT_DIR);
     assert.deepEqual(integrated.errors, []);
-    const context = integrated.extensions.filter(extension => extension.tools.has("context_project_recap"));
+    const context = integrated.extensions.filter(extension => extension.tools.has("context_recap"));
     assert.equal(context.length, 1, "Explicit standalone integration registers one Context");
     assert.ok(!context[0].tools.has("task"));
     assert.equal(integrated.extensions.filter(extension => extension.tools.has("task")).length, 1);

@@ -244,7 +244,7 @@ export default function (pi: ExtensionAPI) {
     const args = ["--session-dir", snapshot.directory, "--session-id", snapshot.id, "--name", `Subagent: ${snapshot.name}`,
       "--provider", snapshot.model.slice(0, slash), "--model", snapshot.model.slice(slash + 1),
       "--no-extensions", "--no-mcp", ...extensions.flatMap((path) => ["--extension", path]),
-      "--tools", `read,bash,edit,write,grep,find,ls,codemode${snapshot.web ? ",web_search" : ""}${snapshot.contextRead !== undefined ? ",context_project_artifact" : ""}`,
+      "--tools", `read,bash,edit,write,grep,find,ls,codemode${snapshot.web ? ",web_search" : ""}${snapshot.contextRead !== undefined ? ",context_document" : ""}`,
       "--append-system-prompt", instructionsPath,
       snapshot.cwd === resolve(ctx.cwd) && ctx.isProjectTrusted() ? "--approve" : "--no-approve"];
     if (snapshot.thinkingLevel) args.push("--thinking", snapshot.thinkingLevel);

@@ -18,6 +18,7 @@ const scratch = await mkdtemp(join(tmpdir(), 'pi-subagent-test-'));
 const originalEnv = { ...process.env };
 const originalScript = process.argv[1];
 const instances = [];
+const readerSessions = [];
 let entryId = 0;
 
 async function until(check, message = 'condition') {
@@ -286,7 +287,10 @@ try {
     const docMetadata = { title: 'UNTRUSTED-CATALOG-TITLE', kind: 'design', description: 'UNTRUSTED-CATALOG-DESCRIPTION', lifecycle: 'current', required: false, applies_to: [] };
     let sourceDocs = await saveArtifact(contextStore, source.todo.id, 1, { ...docMetadata, body: 'First assigned body' });
     sourceDocs = await saveArtifact(contextStore, source.todo.id, sourceDocs.todo.revision, { ...docMetadata, body: 'Second independent body' });
-    const assignedTargets = sourceDocs.todo.artifacts.map(a => ({ id: source.todo.id, artifact_id: a.id, expected_version: a.path }));
+    const assignedTargets = sourceDocs.documents.filter(a => a.role === 'topic').map(a => ({ id: source.todo.id, artifact_id: a.id, expected_version: a.current_version }));
+    assert.equal(assignedTargets.length, 2, 'API4 fixtures expose two independent topics');
+    const { createAgentSession, SessionManager, SettingsManager, ModelRuntime } = await import(pathToFileURL(join(root, 'dist/index.js')));
+    const modelRuntime = await ModelRuntime.create({ authPath: join(scratch, 'reader-auth.json'), modelsPath: null, modelsStorePath: join(scratch, 'reader-models.json'), allowModelNetwork: false });
     const scoped = await instance();
     const scopedChildren = [];
     for (const [index, target] of assignedTargets.entries()) {
@@ -297,23 +301,63 @@ try {
     await until(() => scoped.state.reports.length === 2);
     async function loadedReader(child) {
       const args = (await logs()).filter(line => line.type === 'launch' && line.child === child.id).at(-1).args;
-      assert(args[args.indexOf('--tools') + 1].split(',').includes('context_project_artifact'));
+      const tools = args[args.indexOf('--tools') + 1].split(',');
+      assert(tools.includes('context_document'));
+      assert(!tools.includes('context_project_artifact'));
       const path = args.flatMap((arg, index) => arg === '--extension' ? [args[index + 1]] : []).find(path => path.endsWith('context-reader.ts'));
       assert(path, 'actual launch explicitly includes scoped wrapper');
       clearExtensionCache();
       const loaded = await loadExtensions([path], scratch, undefined, createExtensionRuntime());
       assert.deepEqual(loaded.errors, []);
       assert.equal(loaded.extensions.length, 1);
-      assert.deepEqual([...loaded.extensions[0].tools.keys()], ['context_project_artifact']);
-      const definition = loaded.extensions[0].tools.get('context_project_artifact').definition;
-      return { path, read: input => definition.execute('scoped-read', { action: 'read', ...input }, undefined, undefined, scoped.ctx) };
+      assert.deepEqual([...loaded.extensions[0].tools.keys()], ['context_document']);
+      // Feed the actual launch --tools value and generated wrapper into the real
+      // SDK registry. Direct definition.execute alone misses its allowlist filter.
+      const resourceLoader = {
+        getExtensions: () => loaded,
+        getSkills: () => ({ skills: [], diagnostics: [] }),
+        getPrompts: () => ({ prompts: [], diagnostics: [] }),
+        getThemes: () => ({ themes: [], diagnostics: [] }),
+        getAgentsFiles: () => ({ agentsFiles: [] }),
+        getSystemPrompt: () => undefined, getSystemPromptSource: () => undefined,
+        getAppendSystemPrompt: () => [], getAppendSystemPromptSources: () => [],
+        extendResources: () => {}, reload: async () => {},
+      };
+      async function selectedSession(allowlist) {
+        const { session } = await createAgentSession({
+          cwd: scratch, agentDir: process.env.PI_CODING_AGENT_DIR,
+          modelRuntime, resourceLoader, tools: allowlist,
+          sessionManager: SessionManager.inMemory(scratch),
+          settingsManager: SettingsManager.inMemory({ cacheWarming: 'off' }),
+        });
+        readerSessions.push(session);
+        return session;
+      }
+      const session = await selectedSession(tools);
+      assert(session.getActiveToolNames().includes('context_document'), 'actual launcher allowlist enables the API4 reader');
+      const selected = session.agent.state.tools.find(tool => tool.name === 'context_document');
+      assert(selected, 'reader is executable in the SDK agent registry');
+      const mismatched = await selectedSession(tools.map(name => name === 'context_document' ? 'context_project_artifact' : name));
+      assert(!mismatched.getActiveToolNames().includes('context_document'), 'old API3 allowlist cannot enable the renamed reader');
+      assert(!mismatched.agent.state.tools.some(tool => tool.name === 'context_document'));
+      mismatched.dispose();
+      return { path, read: input => selected.execute('scoped-read', { action: 'read', ...input }) };
     }
     for (const [index, child] of scopedChildren.entries()) {
       const reader = await loadedReader(child);
       assert.equal((await reader.read(assignedTargets[index])).structuredContent.body, index ? 'Second independent body\n' : 'First assigned body\n');
       await assert.rejects(reader.read(assignedTargets[1 - index]), /outside the assigned scope/);
+      await assert.rejects(reader.read({ ...assignedTargets[index], expected_version: undefined }), /expected_version/);
+      await assert.rejects(reader.read({ ...assignedTargets[index], expected_version: assignedTargets[1 - index].expected_version }), /outside the assigned scope/);
+      const bounded = (await reader.read({ ...assignedTargets[index], offset: 2, limit: 5 })).structuredContent;
+      assert.equal(bounded.body, (index ? 'Second independent body\n' : 'First assigned body\n').slice(2, 7));
+      assert.equal(bounded.next_offset, 7);
+      await assert.rejects(reader.read({ ...assignedTargets[index], limit: 12001 }), /Invalid artifact page/);
+      for (const action of ['save', 'set_context_state']) await assert.rejects(reader.read({ ...assignedTargets[index], action }), /Only assigned artifact reads/);
       const instructions = await readFile(join(child.directory, 'instructions.md'), 'utf8');
       assert(instructions.includes(JSON.stringify(assignedTargets[index])));
+      assert.match(instructions, /using context_document action read/);
+      assert.doesNotMatch(instructions, /context_project_artifact/);
       assert.doesNotMatch(instructions, /UNTRUSTED-CATALOG/);
     }
     const fixed = scopedChildren[0];
@@ -322,7 +366,7 @@ try {
     await until(() => scoped.state.reports.length === 3);
     assert.deepEqual((await snapshot(scoped, fixed.id)).contextRead, fixed.contextRead);
     await stopAll(scoped);
-    sourceDocs = await saveArtifact(contextStore, source.todo.id, sourceDocs.todo.revision, { ...docMetadata, id: assignedTargets[0].artifact_id, body: 'NEW BODY NOT AUTHORIZED' });
+    sourceDocs = await saveArtifact(contextStore, source.todo.id, sourceDocs.todo.revision, { ...docMetadata, id: assignedTargets[0].artifact_id, expected_version: assignedTargets[0].expected_version, body: 'NEW BODY NOT AUTHORIZED' });
     const launchesBeforeStale = (await logs()).filter(row => row.type === 'launch').length;
     await assert.rejects(scoped.call({ action: 'spawn', name: 'stale-at-spawn', message: 'normal', web: false, contextArtifacts: [assignedTargets[0]] }), /changed/);
     assert.equal((await logs()).filter(row => row.type === 'launch').length, launchesBeforeStale);
@@ -827,6 +871,7 @@ export default async function (pi: ExtensionAPI) {
   execFileSync(process.execPath, [join(directory, 'physical-model.test.mjs')], { stdio: 'inherit' });
   console.log('subagent checks passed: physical/inherited models, web loading and capability persistence, optional Context absence (external SDK/SQLite integration reported separately), selected MCP connection/tools/resources and personal-only policy (optional, blocked calls, fail-closed loading), parallel limits, context reuse, reporting/retries, failures, approvals, Unicode, no assignment deadline, ownership, cleanup, widget isolation, read-only /subagents picker/live streaming, scroll/follow/expansion, saved pre-compaction branch history, and transcript lifecycle/error isolation');
 } finally {
+  for (const session of readerSessions) session.dispose();
   for (const item of instances) await item.emit({ type: 'session_shutdown', reason: 'quit' });
   const launches = await logs();
   for (const { pid } of launches.filter((line) => line.type === 'launch')) {

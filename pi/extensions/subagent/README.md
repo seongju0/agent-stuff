@@ -42,7 +42,10 @@ owner-managed. For optional `contextArtifacts`, use the independent
 beside this extension as `context/` using the package owner's adoption instructions.
 Omission needs no Context source/store. Preserve existing saved child sessions and metadata.
 Source changes do not activate new inputs in an older installed launcher; adoption
-and reload remain deliberate operator steps.
+and reload remain deliberate operator steps. This launcher targets Context API4's
+`context_document` reader: adopt Context and these launcher sources together.
+Changing only one side leaves the reader name and launch allowlist mismatched;
+existing API3 installations must keep their matching launcher until coordinated adoption.
 
 Pi discovers `extensions/subagent/index.ts`. Run `/reload` deliberately after adopting or changing the extension.
 
@@ -122,7 +125,7 @@ subagent({
 
 These are placeholders, not live targets. Initial preparation verifies sources
 and pins before reserving/starting a child. The child receives only the narrowed
-read-only `context_project_artifact` tool and identifier/version metadata, not
+read-only `context_document` tool and identifier/version metadata, not
 catalog text, full Context, tasks, knowledge, project discovery or the parent's
 brief/transcript. Read in pages of at most 12000 characters with the required pin,
 including offset 0; keep combined output bounded. Grants never traverse references.
