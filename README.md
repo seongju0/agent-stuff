@@ -64,6 +64,7 @@ session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts
 
 | Skill | Purpose |
 | --- | --- |
+| [agy-review](core/skills/agy-review/SKILL.md) | Launch a visible AGY reviewer in the caller's Herdr tab, with optional Context attachment and hc report-back |
 | [checkout](core/skills/checkout/SKILL.md) | Cache and refresh repositories for inspection |
 | [codebase-design](core/skills/codebase-design/SKILL.md) | Define boundaries, ownership and caller contracts |
 | [deliver](core/skills/deliver/SKILL.md) | Implementation, independent review and draft PR |
@@ -77,6 +78,16 @@ session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts
 | [to-linear](core/skills/to-linear/SKILL.md) | Turn detailed plans into clear Linear projects, documents and scoped issues; keep shared decisions aligned |
 | [walkthrough](core/skills/walkthrough/SKILL.md) | Explain behavior and architecture clearly, with shared illustrations and PR walkthrough guidance |
 | [writing-skills](core/skills/writing-skills/SKILL.md) | Author focused skills |
+
+Adopt `agy-review` by copying or symlinking its whole directory into the shared
+skill root as above. It requires installed `agy`, Herdr Core's `hc`, the running
+Herdr app and `herdr-app`, an identifiable caller pane, and the sibling `review/`
+skill with its documented dependencies. Optional project attachment requires
+Context tools in both harnesses; this skill does not configure them or treat
+AGY's `--project` as Context attachment. Invoke `/skill:agy-review <review target>`
+in Pi, or explicitly request an AGY review session. It uses existing CLIs, not a
+Pi extension, and leaves the requested interactive reviewer open for follow-up.
+No script, installer, model override or permission bypass is bundled.
 
 Adopt `rex-lifecycle` by copying or symlinking its whole directory into the shared skill root, then merge the **Terminal lifecycle** section from `core/AGENTS.md` into both harnesses' personal guidance. It requires the external Rex app/CLI and upstream `rex` skill, installed through their owner; neither is bundled or modified here. Pi discovers the shared root automatically; Antigravity needs the registration above. This is supplemental guidance, not an automatic cleanup hook or a replacement command reference. It does not authorize a sweep of pre-existing terminals.
 
