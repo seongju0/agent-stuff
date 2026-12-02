@@ -65,7 +65,7 @@ exit listener, timer, watchdog, automatic retry, or power-setting change is used
 ## Host placement and limits
 
 Sleep inhibition applies to the Mac running Pi, regardless of its terminal
-client. It does not depend on the Rex integration.
+client.
 
 - **Idle sleep:** `-i` requests prevention of automatic system sleep due to
   inactivity. It has no AC-only restriction in the native manual.

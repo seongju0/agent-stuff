@@ -82,7 +82,7 @@ try {
   const skills = loadSkills({ cwd: scratch, agentDir: env.PI_CODING_AGENT_DIR, skillPaths: [join(env.PI_CODING_AGENT_DIR, "skills")], includeDefaults: false });
   assert.deepEqual(skills.diagnostics, []);
   assert.equal(skills.skills.length, skillDirs.length);
-  for (const name of ["plan", "research", "rex-lifecycle", "draft-pr", "peer-review", "to-linear", "implement"]) {
+  for (const name of ["plan", "research", "herdr", "pi-session", "agy-review", "draft-pr", "peer-review", "to-linear", "implement"]) {
     const renamed = skills.skills.filter(skill => skill.name === name);
     assert.equal(renamed.length, 1, `Copied catalog exposes exactly one ${name} skill`);
     assert.equal(renamed[0].filePath, join(env.PI_CODING_AGENT_DIR, "skills", name, "SKILL.md"));
