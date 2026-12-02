@@ -64,13 +64,15 @@ session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts
 
 | Skill | Purpose |
 | --- | --- |
-| [agy-review](core/skills/agy-review/SKILL.md) | Launch a visible AGY reviewer in the caller's Herdr tab, with optional Context attachment and hc report-back |
+| [agy-review](core/skills/agy-review/SKILL.md) | Launch an AGY reviewer in a requested Herdr location, with optional Context attachment and hc report-back |
 | [checkout](core/skills/checkout/SKILL.md) | Cache and refresh repositories for inspection |
 | [codebase-design](core/skills/codebase-design/SKILL.md) | Define boundaries, ownership and caller contracts |
 | [deliver](core/skills/deliver/SKILL.md) | Implementation, independent review and draft PR |
 | [draft-pr](core/skills/draft-pr/SKILL.md) | Create draft PRs and refine existing titles and descriptions |
+| [herdr](core/skills/herdr/SKILL.md) | Select the current terminal environment and load Herdr's installed CLI guidance |
 | [implement](core/skills/implement/SKILL.md) | Implement and verify a settled change |
 | [peer-review](core/skills/peer-review/README.md) | Evaluate a PR using the shared review and pragmatic design standards |
+| [pi-session](core/skills/pi-session/SKILL.md) | Open a fresh interactive Pi session in a requested pane, tab or space and hand off work/follow-ups |
 | [plan](core/skills/plan/SKILL.md) | Produce a codebase-verified, implementation-ready plan |
 | [research](core/skills/research/SKILL.md) | Gather primary-source evidence and preserve findings that can inform planning |
 | [rex-lifecycle](core/skills/rex-lifecycle/SKILL.md) | Supplement upstream Rex with task-owned terminal cleanup and console/service retention rules |
@@ -81,15 +83,40 @@ session. To try one from this checkout, use `pi -e ./pi/extensions/task/index.ts
 
 Adopt `agy-review` by copying or symlinking its whole directory into the shared
 skill root as above. It requires installed `agy`, Herdr Core's `hc`, the running
-Herdr app and `herdr-app`, an identifiable caller pane, and the sibling `review/`
-skill with its documented dependencies. Optional project attachment requires
+Herdr app and `herdr-app`, an identifiable caller pane, and the sibling `herdr/`
+and `review/` skills with their documented dependencies. Optional project attachment requires
 Context tools in both harnesses; this skill does not configure them or treat
 AGY's `--project` as Context attachment. Invoke `/skill:agy-review <review target>`
 in Pi, or explicitly request an AGY review session. It uses existing CLIs, not a
 Pi extension, and leaves the requested interactive reviewer open for follow-up.
 No script, installer, model override or permission bypass is bundled.
 
-Adopt `rex-lifecycle` by copying or symlinking its whole directory into the shared skill root, then merge the **Terminal lifecycle** section from `core/AGENTS.md` into both harnesses' personal guidance. It requires the external Rex app/CLI and upstream `rex` skill, installed through their owner; neither is bundled or modified here. Pi discovers the shared root automatically; Antigravity needs the registration above. This is supplemental guidance, not an automatic cleanup hook or a replacement command reference. It does not authorize a sweep of pre-existing terminals.
+Adopt `pi-session` by copying or symlinking its whole directory into the shared
+skill root together with sibling `herdr/`, including its `references/` directory.
+It requires installed interactive Pi, Herdr Core's `hc`, and the running Herdr
+app/`herdr-app`; workflow-specific skills and optional Context access remain
+separate prerequisites. Use `/skill:pi-session <placement, worktree and task>`
+or explicitly request a separate Pi session. It supports bare launch, an initial
+handoff and later `hc send` instructions without adding another runtime/extension.
+
+Both session skills use the shared Herdr placement guidance: new tabs/spaces
+pass `focus:false` and explicit destination IDs, never focus-and-restore. The
+installed split/keep API does not guarantee non-focusing panes; a pane request
+with that constraint stops before launch for a placement/focus decision, unless
+a newer installed API supports it. No app modification or silent fallback is
+included. User-requested interactive sessions stay open for follow-up.
+
+Adopt `herdr` and `rex-lifecycle` by copying or symlinking their whole directories
+into the shared skill root, then selectively merge the short **Terminal routing**
+section from `core/AGENTS.md` into each harness's personal guidance. `herdr` loads
+version-matched guidance from `hc --skill` / `herdr-app --skill` for Herdr Core;
+legacy Herdr is unsupported. It does not bundle those external apps/manuals.
+The Rex branch requires the external Rex app/CLI and upstream `rex` skill plus
+sibling `rex-lifecycle`, which adds ownership/cleanup guidance rather than another
+command reference. Install external tools through their owners. Pi discovers the
+shared root automatically; Antigravity needs the registration above and its own
+routing instruction. These skills do not authorize agent launches or a sweep of
+pre-existing terminals.
 
 Adopt `research` by copying or symlinking its whole directory as described above; it is standalone, with no sibling-skill or Context runtime dependency. Research is optional before planning: both skills use an attached Context owner's research/design artifacts when available, otherwise unique temporary Markdown under `/tmp` when genuinely unattached—not repository notes by default.
 
@@ -170,11 +197,14 @@ Context; copying source does not migrate data. Subagents require sibling
 linked READMEs for required shared files and external tools.
 
 Native `subagent` is the default for parent-owned coding, review and research.
-Use the external Rex app/CLI and upstream `rex` skill for terminal/session handling;
-fresh independent Pi sessions require an explicit request or required workflow.
-This catalog does not provide an independent Pi session launcher. External Rex
-installation and service management remain with their owner. If Rex is
-unavailable, report the blocker rather than substituting another terminal launcher.
+Select terminal/session tools from the current environment using the shared
+terminal-routing guidance and `herdr` or `rex`/`rex-lifecycle` skills; fresh
+independent Pi sessions require an explicit request or required workflow.
+The `pi-session` skill describes explicitly requested interactive launches through
+existing native CLIs; it is not another launcher extension. External terminal-tool
+installation and service management remain with their owners.
+If the selected tool is unavailable, report the blocker rather than substituting
+another terminal launcher.
 
 ## Updates
 

@@ -14,9 +14,9 @@ the upstream workflow for browser control and authentication; keep secrets out
 of commands and reports. Use `web_search` for public research, not private
 browser content.
 
-## Terminal lifecycle
+## Terminal routing
 
-Before creating, inspecting or managing Rex terminals or processes, read the `rex-lifecycle` skill alongside the upstream `rex` skill. Clean up task-owned temporary resources when finished; leave user-managed consoles and persistent sessions open unless asked to close them.
+Before terminal/session or background-process work, inspect `HC_TERMINAL_ID`, `HERDR_ENV` and `REX_BLOCK`. Read the `herdr` skill for Herdr markers or missing/conflicting markers; read `rex` and `rex-lifecycle` for an unambiguous Rex environment. Select from the environment, not installed CLIs; unresolved routing is a blocker. These skills own command/lifecycle details, not permission to launch agents. Preserve user-managed resources and never close the agent's own pane or containing session.
 
 ## Communication
 

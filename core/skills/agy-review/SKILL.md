@@ -1,6 +1,6 @@
 ---
 name: agy-review
-description: Launch a fresh interactive Antigravity (agy) reviewer in a new Herdr pane in the caller's tab, optionally attach the associated Context project, and collect its review through hc. Use when asked to start an AGY review session or obtain an AGY second opinion; not for ordinary in-process reviews or generic delegation.
+description: Launch a fresh interactive Antigravity (agy) reviewer in a requested Herdr pane, tab or space, optionally attach the associated Context project, and collect its review through hc. Use when asked to start an AGY review session or obtain an AGY second opinion; not for ordinary in-process reviews or generic delegation.
 ---
 
 # AGY review session
@@ -9,7 +9,7 @@ Start a visible, independent reviewer for the requested changes. This workflow r
 
 ## Establish the handoff
 
-1. Check terminal environment markers. Proceed only with nonempty `HC_TERMINAL_ID`, no `REX_BLOCK`, and `HERDR_ENV` other than `1`. Read `hc --skill` and `herdr-app --skill`, then inspect `herdr-app ls`. Find the pane and tab containing **your terminal address**, not the currently focused pane. Missing/conflicting markers, a missing caller pane or unavailable CLIs are blockers; do not substitute another launcher or restart services.
+1. Read the sibling [herdr skill](../herdr/SKILL.md) and its Core/layout CLI guidance. This workflow requires an unambiguous Herdr Core environment and an identifiable caller pane; other environments are blockers, not permission to substitute a launcher. Inspect `herdr-app ls` and find the pane and tab containing **your terminal address**, not the currently focused pane.
 2. Establish the absolute repository/worktree and requested review target. Inspect Git status, branch and HEAD. For committed work, resolve an explicit base/head and review that range even if the working tree is clean. For uncommitted work, identify staged, unstaged and relevant untracked files separately. Include a PR URL when applicable. Do not default a feature review to an empty working-tree diff. Ask if the intended target is ambiguous; do not create a worktree or fetch unless needed and authorized.
 3. Inspect Context attachment with the host's supported tools. Pass the attached project's ID only when it owns this work. If a project/issue was explicitly supplied, resolve it through Context; if unattached, search recognizable goals and inspect a clear match. Ask on ambiguous ownership. An unrelated attachment must not be propagated or silently switched. No applicable project is valid: say so and launch without one. Do not create a tracking project merely to run a review.
 4. Prepare the first task below, filling all placeholders with verified values. Include the current request's permissions separately from saved documents. Keep credentials, PHI and unrelated session history out of the handoff. No full transcript dump or competing project summary is needed.
@@ -25,8 +25,19 @@ Target: <exact base..head, or explicit staged/unstaged/untracked scope>.
 PR/reference: <URL if applicable>.
 
 Context: <existing project ID, or explicitly no associated project>.
-If a project is supplied, FIRST inspect your attachment and attach that existing
-project if unattached. If a different project is attached, stop and report rather
+If a project is supplied, FIRST discover Context through the host's MCP server
+listing and lazy tool dispatcher. Do not infer unavailability from absent direct
+context_* tool declarations. In AGY, the plugin server is normally context_context;
+read the tool schema at the location provided by the host (currently
+~/.gemini/antigravity-cli/mcp/context_context/context_session.json), then invoke:
+call_mcp_tool({"ServerName":"context_context","ToolName":"context_session",
+               "Arguments":{"action":"status"}})
+Follow the actual host schema/server identity if different. The plugin hook owns
+session-ID injection; do not invent or copy _session_id. Use the same dispatcher
+for subsequent Context tools, reading their schemas as needed. If discovery,
+the dispatcher or the call fails, report the exact missing mechanism/error and
+checks attempted, not merely that no direct context_* tools were listed.
+After inspecting your attachment, attach that existing project if unattached. If a different project is attached, stop and report rather
 than switching silently. Read current project metadata, Brief and required
 source documents using the current catalog pins and bounded pages. Follow your
 installed Context guidance and tool descriptions; use the attachment's Brief/index
@@ -64,29 +75,17 @@ Leave the interactive session/pane open for follow-up. Do not start more agents.
 
 Use concrete permissions, not just “read-only”: writing the review report is allowed; running tests is not enabled by default. If broader checks were requested, state their exact effects and applicable runtime/QA prerequisites instead. Never pass `--dangerously-skip-permissions` to remove approval gates.
 
-## Launch and show in the same tab
+## Launch without stealing focus
 
-Use the installed `agy --help` to verify interactive launch flags; do not select a model, agent, execution mode or saved conversation unless requested. AGY's `--project` selects its workspace, **not the Context project**. Do not pass a Context UUID to it.
+Read [Session placement](../herdr/references/placement.md) and resolve the destination/focus policy **before launch**. Preserve a requested same-tab pane, new tab or new space. Default to no focus/navigation change. The current native API supports this for new tabs/spaces, but not a guaranteed non-focusing split; for that conflict ask whether the user accepts a focus-changing pane or prefers a non-focusing tab. Do not silently substitute placement, focus the caller first, or focus-and-restore.
 
-With `task` containing the prepared first message, `worktree` the verified absolute path and `name` a unique hc name (1–32 lowercase letters, digits, hyphens or underscores):
+Use installed `agy --help` to verify interactive flags. Do not select a model, agent, execution mode or saved conversation unless requested. AGY's `--project` selects its workspace, **not the Context project**; never pass a Context UUID to it.
 
-```sh
-hc run --bg --name "$name" --cwd "$worktree" -- agy --prompt-interactive "$task"
-```
+Build argv as `["agy", "--prompt-interactive", "<prepared first task>"]`, with the task as one argument, never executable shell text. Use the selected native placement command from the shared reference, including explicit folder and destination IDs/names. For an accepted split, use the reference's cwd-safe wrapper if required. Native layout commands start the Core-backed terminal directly; do not also start a copy via `hc run` or use focus-dependent `terminal.keep`.
 
-Pass the task as one quoted argument (or an argument array from code), never interpolated into executable shell text. This starts a fresh interactive conversation with its initial task; do not use print mode, `--continue` or `--conversation`. Capture the returned terminal ID before doing anything else. A launch timeout/save error can leave a running session: inspect `hc ls --all`/`hc get` and output before deciding whether any recovery is needed. Never blindly launch again or resend the task.
+This starts a fresh interactive conversation with its initial task. Do not use print mode, `--continue` or `--conversation`. Capture all returned IDs and verify placement, selected state and startup through read-only layout/`hc get`/`hc read` inspection. A timeout or partial failure can leave a live session: inspect existing IDs/state before recovery, never blindly launch again or resend the initial task.
 
-To give that hc-owned terminal a visible split, use the discovered caller pane and returned terminal ID:
-
-```sh
-herdr-app do pane.focus --pane "$caller_pane"
-herdr-app do terminal.keep --terminal "$review_terminal" --place right
-herdr-app ls
-```
-
-`terminal.keep` places the existing terminal beside the focused pane; it does not launch another agent. Confirm in the resulting layout that the reviewer is in the caller's tab and record its exact pane ID. If the person changed focus or placement failed, report the actual IDs/state rather than creating a duplicate. Optionally restore focus to the caller's explicit pane. Do not rename or close unrelated panes. Use `hc` for messages, status, output and waits; `herdr-app` owns pane layout, not `hc`.
-
-Inspect `hc get`/`hc read` for startup failures or a permission/trust dialog. A created terminal is not proof the reviewer attached Context or started reviewing. Surface blocked decisions; do not force past them. Do independent work while the reviewer runs. When dependent on the result, use `hc wait`, never sleep/poll. Read output before recovering a failed send; use `hc send` only for actual follow-ups, not a second initial task.
+A created terminal is not proof the reviewer attached Context or started reviewing. Surface permission/trust decisions rather than forcing past them. Do independent work while it runs; when dependent on the result use `hc wait`, never sleep/poll. Use `hc send` to the returned terminal for actual follow-ups without changing focus, not for a second initial task; inspect output before recovering an uncertain delivery.
 
 ## Collect and retain
 
