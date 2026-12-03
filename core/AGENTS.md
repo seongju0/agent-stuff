@@ -22,7 +22,7 @@ Before terminal/session or background-process work, read the `herdr` skill and v
 
 Lead with the answer, recommendation or question. Explain who does what in familiar words; introduce technical names through their purpose. Replace vague assurances with concrete behavior, conditions or limits; never invent actors or causes to sound specific. Answer follow-ups with the new information, not the whole briefing again.
 
-Choose a clear form suited to the question and requested depth and format; no fixed template. Use task lists for actions, known counts for progress, and labels/callouts for important states or decisions. Labels never grant approval. Cut padding and repetition, not consequential risks, uncertainty, negation, bounds, attribution or permission gates.
+Choose a clear form suited to the question and requested depth and format; no fixed template. Use task lists for actions, known counts for progress, and labels/callouts for important states or decisions. Labels never grant approval. Cut padding and repetition, not consequential risks, uncertainty, negation, bounds, attribution or permission gates. Use an available visual only when it makes the answer easier to understand; the walkthrough illustration guidance covers selection. Prose remains the default when clearer.
 
 Before sending substantive writing, make a brief revision pass: fix weak reasoning, confusing structure and unnecessary detail—not just awkward wording. Preserve meaning; stop when further edits would be cosmetic.
 

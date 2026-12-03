@@ -1,6 +1,6 @@
 ---
 name: walkthrough
-description: Explain how something works or will change (behavior, architecture, plans and designs) with a clear mental model, concrete examples and useful visuals. Use for substantive explanations and PR, issue or document bodies, even without an explicit walkthrough request. Apply alongside the relevant specialist skill.
+description: Explain how something works or will change (behavior, architecture, plans and designs) with a clear mental model, concrete examples and useful visuals. Use for substantive explanations, including requests to illustrate, show how something works or visualize information, and PR, issue or document bodies, even without naming this skill. Apply alongside the relevant specialist skill.
 ---
 
 # Walkthrough
@@ -24,26 +24,31 @@ For example (hypothetical facts, not product claims):
 
 ## Illustrations
 
-Use visuals proactively when they make the relationship easier to follow; do not wait for an explicit request. Choose the smallest useful view and put it beside the explanation. When the best view is unclear, read [Illustration examples](references/illustration-examples.md); adapt the pattern, not its hypothetical behavior.
+Use visuals proactively when they make the relationship easier to follow; do not wait for an explicit request. Choose the smallest useful view and put it beside the explanation. This skill guides view selection for natural illustration requests; an available rendering tool draws the chosen view, without requiring a separate visualization skill or a visual every time.
 
 For processes, decisions and interacting rules, prefer a compact illustration as the main explanation when it makes the logic easier to follow. Let it carry the mechanics; use brief prose for purpose and important limits rather than retelling the view. Use prose alone when clearer.
 
-| Reader needs to follow | Useful form |
-|---|---|
-| A simple point | A sentence or short paragraph |
-| Independent facts | Bullets |
-| Ordered actions | Numbered steps |
-| Alternatives or combinations of conditions | A comparison or decision table; make precedence explicit |
-| State meanings | A state table; add recorded times when they matter |
-| Deadlines, intervals or exact cutoffs | A short timeline with concrete boundary values |
-| A short path, ownership split or one action's outcomes | A compact plain-text diagram or indented tree |
-| A small before/after code or contract change | A focused diff or concrete input/output example |
-| Cross-actor message order, state transitions or complex branching | Mermaid sequence, state or flowchart |
-| A decision or concrete implementation shape | Small pseudocode sketch or focused code example |
-| Visible layout or interaction | A screenshot or recording, labelled with what it demonstrates |
-| Actionable work, progress, risk or a decision | Task list, known count, status label or callout |
+| Reader's question | View and what to supply | Presentation |
+|---|---|---|
+| What talks to what? | System map: components, connections, boundaries | Mermaid flowchart or a small tree |
+| How does this happen? | Workflow: steps, branches, responsible parties | Numbered steps for a linear path; Mermaid flowchart/state diagram when connections matter |
+| Who calls whom, and when? | Sequence: participants, ordered messages, conditions | Mermaid sequence diagram |
+| What behavior changes? | Before/after: old/new behavior, unchanged responsibilities, important differences | Labeled text, focused diff or an available change card |
+| Which option fits? | Comparison: options, criteria, evidence, trade-offs, rule precedence | Markdown comparison/decision table; an available comparison card when richer layout helps |
+| What does this changeset affect? | Change impact: changed parts, affected behavior, tests, risks | Available change card when a real before/after fits; otherwise structured prose or a table |
+| What is the pattern in these numbers? | Trend: supplied series/order, units, labels, meaningful bounds | Labeled exact values; available bars/sparkline when shape matters |
 
-Treat these examples as inspiration, not an exhaustive menu or required format. Adapt, combine, or invent a simpler view for the information at hand. When a diagram explains the general rule, a small worked example can show its consequences; include both only when they answer different reader questions. Do not force a visual, diagram type, number of sections or reply template.
+Prose, bullets and short lists remain defaults for simple questions. Concrete input/output or code can show exact rules, including whether order or membership changes. Use labeled screenshots/recordings for appearance or interaction, and task lists/counts/status callouts for actions and progress.
+
+Preserve these distinctions when choosing and explaining a view:
+- A connected caller path is not merely an API capability; a new owner does not prove callers use it. Distinguish changed and unchanged responsibilities.
+- Partial failure does not mean nothing happened. Explain what remains and how retries handle it; do not imply rollback, automatic repair or exactly-once behavior without source evidence.
+- State what recorded statuses/times prove and do not prove: completed processing need not mean recipient delivery. Use state tables for meanings, diagrams for transitions, and keep independent rules beside them.
+- For time boundaries, show equality explicitly and verify timezone, precision and inclusion rules. A short timeline with concrete values can make an exact cutoff clearer than a diagram.
+
+This index is a starting point, not an exhaustive menu or required format. Adapt, combine, or invent a simpler view for the information at hand. When a diagram explains the general rule, a small worked example can show its consequences; include both only when they answer different reader questions. Do not force a visual, diagram type, number of sections or reply template.
+
+An available renderer presents supplied claims; it does not verify them or perform the actions shown. Keep an independently useful prose takeaway beside tool-rendered visuals, since copying the assistant's answer may omit tool cards. In authored documents or without that renderer, use readable prose, tables or supported diagrams—not tool JSON.
 
 Keep labels short, connections source-grounded and diagrams readable at the destination’s width. Split a dense diagram rather than shrinking it. Prose explains purpose and limits; the visual carries connections.
 

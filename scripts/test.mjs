@@ -109,7 +109,6 @@ try {
     "to-linear/references/documents.md",
     "to-linear/references/keeping-aligned.md",
     "walkthrough/references/pr-walkthrough.md",
-    "walkthrough/references/illustration-examples.md",
   ]) {
     const file = join(env.PI_CODING_AGENT_DIR, "skills", relative);
     const body = await readFile(file, "utf8");

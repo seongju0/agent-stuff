@@ -9,7 +9,7 @@ Follow the repository's PR procedures. Read applicable guidance fully:
 
 - Titles/descriptions: [PR writing](references/title-and-description.md).
 - Behavioral explanations: also read [Walkthrough](../walkthrough/SKILL.md) and [PR walkthroughs](../walkthrough/references/pr-walkthrough.md).
-- Unclear visual choice: [Illustration examples](../walkthrough/references/illustration-examples.md).
+- Unclear visual choice: use the [Walkthrough illustration index](../walkthrough/SKILL.md#illustrations).
 
 ## Workflow
 

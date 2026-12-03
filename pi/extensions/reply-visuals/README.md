@@ -24,4 +24,12 @@ The transformer skips parser-classified code, links, images, HTML and definition
 
 Assistant decoration is display-only: stored/model text and `/copy` retain original Markdown; terminal selection copies what is displayed. HTML export does not run assistant Markdown transforms. Tool results retain original `content`, `details` and `structuredContent`; presentation cards do not promise identical formatting in external clients or exports. Historical result shapes fall back to original text.
 
+### Mermaid remains host-owned
+
+On Pi 1.7.0 (lovely-mermaid 0.3.3), use supported top-level fenced `mermaid` blocks, outside lists/quotes. Compact flowcharts, sequences and mindmaps with short labels often fit better than dense horizontal layouts. Not all Mermaid grammars/directives are supported. Some styling is supported; this extension does not strip it.
+
+Native Mermaid runs before extension transforms. Disabled rendering, unsupported syntax (`null`), nested fences and width overflow can leave source readable; final warnings can revert art shown during streaming to source. Warnings may identify omitted relationships, so do not suppress them or treat transient art as finalized proof. Reflow can make a previously too-wide diagram eligible again. Decoration preserves both native art and fallback source/diagnostics.
+
+These mechanisms are characterized, not a diagnosis of any particular reported failure. A host/parser fix needs a sanitized failing block, expected/final output, relevant mode/width and versions. Public extension context does not expose the live Mermaid mode; no separate settings reader, engine replacement or installed-module patch is added.
+
 Run `npm test`, or `node pi/extensions/reply-visuals/tests/test.mjs` with the project's supported Node version. Tests use the real installed Pi loader/TUI and temporary state, without model calls or live services.

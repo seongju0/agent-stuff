@@ -1,6 +1,6 @@
 # PR titles and descriptions
 
-This reference guides wording, not code changes or publication. For substantive behavioral explanations, read [Walkthrough](../../walkthrough/SKILL.md) and [PR walkthroughs](../../walkthrough/references/pr-walkthrough.md). Title-only edits need neither. For an unclear illustration choice, consult [Illustration examples](../../walkthrough/references/illustration-examples.md).
+This reference guides wording, not code changes or publication. For substantive behavioral explanations, read [Walkthrough](../../walkthrough/SKILL.md) and [PR walkthroughs](../../walkthrough/references/pr-walkthrough.md). Title-only edits need neither. For an unclear illustration choice, use the [Walkthrough illustration index](../../walkthrough/SKILL.md#illustrations).
 
 ## Title and structure
 

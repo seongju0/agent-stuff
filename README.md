@@ -40,6 +40,7 @@ Portable agent skills and guidance, plus Pi-specific extensions and example sett
 | [subagent](pi/extensions/subagent/README.md) | Parent-owned background workers |
 | [task](pi/extensions/task/README.md) | Session-local task board |
 | [view](pi/extensions/view/README.md) | Open paths in an editor |
+| [visualize](pi/extensions/visualize/README.md) | Native comparison, change and numeric-trend cards |
 | [web-search](pi/extensions/web-search/README.md) | Native Anthropic/OpenAI public search |
 
 [Context](https://github.com/seongju0/context) is maintained separately.
