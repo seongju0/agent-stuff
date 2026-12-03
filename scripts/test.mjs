@@ -88,7 +88,10 @@ try {
     assert.equal(renamed[0].filePath, join(env.PI_CODING_AGENT_DIR, "skills", name, "SKILL.md"));
     assert.equal(renamed[0].disableModelInvocation, false);
   }
-  assert.ok(!skills.skills.some(skill => ["design", "open-pr", "linear-issues", "build"].includes(skill.name)), "Retired skill names are not copied as aliases");
+  assert.ok(!skills.skills.some(skill => ["design", "codebase-design", "engineering", "open-pr", "linear-issues", "build"].includes(skill.name)), "Retired skills and the reference-only engineering bundle are not advertised as skills");
+  for (const relative of ["engineering/SKILL.md", "codebase-design/SKILL.md", "implement/references/code-changes.md", "implement/references/testing.md"]) {
+    await assert.rejects(access(join(env.PI_CODING_AGENT_DIR, "skills", relative)), { code: "ENOENT" }, `Copied resources must not retain ${relative}`);
+  }
   console.log(`PASS: all ${skills.skills.length} copied skills (${coreSkillDirs.length} core + ${piSkillDirs.length} Pi) load.`);
 
   // Shared guidance must survive whole-directory adoption, not resolve only
@@ -97,7 +100,9 @@ try {
   for (const relative of [
     ...coreSkillDirs.map(dir => `${basename(dir)}/SKILL.md`),
     ...piSkillDirs.map(dir => `${basename(dir)}/SKILL.md`),
-    "peer-review/README.md", "implement/references/code-changes.md", "implement/references/testing.md",
+    "peer-review/README.md", "engineering/README.md",
+    "engineering/code-changes.md", "engineering/codebase-design.md",
+    "engineering/tests.md", "engineering/mocking.md", "engineering/observability.md",
     "draft-pr/references/title-and-description.md",
     "to-linear/references/issues.md",
     "to-linear/references/projects-and-milestones.md",

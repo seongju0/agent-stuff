@@ -7,7 +7,7 @@ description: "Deliver an approved specification or sufficiently explicit change 
 
 Own the delivery loop for a specification, rough plan or sufficiently explicit request. The parent integrates and verifies; fresh subagents perform each applicable stage. This skill orchestrates, not replaces, the stage skills.
 
-Before stage 1, read [Shared code-change guidance](../implement/references/code-changes.md). Apply it when accepting the approach, checking integration and resolving findings; this skill owns stage gates and publication authority.
+Before stage 1, read [Shared code-change guidance](../engineering/code-changes.md). Apply it when accepting the approach, checking integration and resolving findings; this skill owns stage gates and publication authority.
 
 ## Workflow at a glance
 
@@ -24,8 +24,6 @@ deliver parent — owns decisions, integration and verification
 ├─ 5. draft-pr child → parent audits the published draft PR
 └─ 6. Parent reports the outcome and stops
 ```
-
-The map is an overview; the detailed gates and fallback rules below still apply.
 
 ## How to run the stages
 
@@ -59,15 +57,15 @@ Follow the applicable delegation guidance. In each assignment, distinguish autho
 ### Approach and readiness
 
 - For rough input, delegate to plan for its direction checkpoint and implementation-ready spec. **Before accepting either a supplied spec or the plan report**, independently check the live flow and proposed mechanisms against the shared guidance. Confirm behavior, implementation locations, non-requirements and checks are settled before implementation; resolve material direction/flow questions with the user rather than accepting worker confidence as readiness. Otherwise retain stated defaults and leave extras out.
-- For consequential structural choices, read [Codebase Design](../codebase-design/SKILL.md) when accepting the approach. Carry the accepted caller contract, responsibility owners, consequential effects and relevant trade-offs into stage assignments; verify they survive implementation and review without mandating extra architecture work or reopening settled decisions.
+- For consequential structural choices, read [Codebase Design](../engineering/codebase-design.md) when accepting the approach. Carry the accepted caller contract, responsibility owners, consequential effects and relevant trade-offs into stage assignments; verify they survive implementation and review without mandating extra architecture work or reopening settled decisions.
 - When using Context, follow its own guidance for project ownership and durable memory. Establish the [grounding described below](#grounding-and-handoffs) before launching children.
 
 ## 2. [Implement](../implement/SKILL.md) child: implement — parent verifies
 
-**Assignment:** Give a fresh implement child the accepted scope and require [implement](../implement/SKILL.md), including its testing policy and final report.
+**Assignment:** Give a fresh implement child the accepted scope and require [implement](../implement/SKILL.md), including its triggered shared engineering references and final report.
 
 **Parent verification:**
-- Inspect the integrated diff, confirmed gaps/spec conflicts and test delta against the implement skill's necessity, design and test policies. Worker confidence or completion alone is not verification. Treat out-of-scope hardening as a deviation to resolve, not a harmless improvement to retain by default.
+- Inspect the integrated diff, confirmed gaps/spec conflicts and test delta against the shared code-change, design, test and mocking guidance as applicable. Worker confidence or completion alone is not verification. Treat out-of-scope hardening as a deviation to resolve, not a harmless improvement to retain by default.
 - Run or independently confirm relevant checks, including affected retained acceptance specs before publication, even for shared copy/components.
 - Honor environment ownership, DB isolation and external-service mocks. Never run children concurrently against shared databases, competing branch operations or the same files; never let them independently reset, migrate or seed shared data. An unsafe test environment is a blocker, not permission to use shared or real data.
 - Distinguish mocked regressions from separately authorized real integration acceptance. Report commands actually run and results, not merely starts or worker claims.
@@ -91,9 +89,10 @@ Before treating accumulated clean reports as integrated approval, confirm the wh
 
 ### Disposition
 
-- Check every finding against code, supported behavior and existing protection. Accept confirmed fixes to specified behavior at the existing owner and behavior-preserving clarity corrections; record concise evidence-backed reasons for declines. No accepted fixes is valid. Resolve consequential flow questions from code where practical; otherwise record explicit limits on the verdict. A confirmed defect remains a finding even when its correction needs a product or scope decision.
-- Apply review's distinction between defects and speculative extras, and its test-review bar for consolidation, stub repairs and added coverage. Preserve distinct regression protection and settled non-requirements.
-- **New behavior still needs a scope decision.** Apply the shared guidance's scope-decision boundary for new guarantees, policies and behavior, distinct from routine corrections. Ask about a material trade-off only when recommending it; preserve required trust-boundary protections and escalate conflicts with accepted scope.
+- Check every finding against code, supported behavior and existing protection using [review](../review/SKILL.md) and [code-changes](../engineering/code-changes.md). Accept confirmed fixes to specified behavior at the existing owner and behavior-preserving clarity corrections; record concise evidence-backed reasons for declines. No accepted fixes is valid.
+- Resolve consequential flow questions from code where practical; otherwise record explicit limits on the verdict. A confirmed defect remains a finding even when its fix needs a product or scope decision.
+- Apply Review's test-review bar for consolidation, stub repairs and added coverage; preserve distinct regression protection and settled non-requirements.
+- **New behavior still needs a scope decision.** Escalate new guarantees, policies, behavior or conflicts with accepted scope/trade-offs rather than treating them as routine fixes. Ask about a material trade-off only when recommending it; preserve required trust-boundary protections.
 
 ### Remediation, only if fixes are accepted
 
@@ -125,15 +124,28 @@ Verify the PR exists and targets the intended base. Report its URL and draft sta
 
 ### Durable understanding and transient execution
 
-- **Durable grounding:** the owning Context project and canonical design own shared understanding; the parent curates consequential findings under Context's own guidance. Do not create a parallel comprehensive handoff ledger or a child project per stage. Keep detailed QA/review/execution evidence with its native owner, linking material conclusions and limitations rather than copying reports. Stage changes alone require no checkpoint or bookkeeping turn.
-- **Transient execution:** keep any needed revision/worktree, resource leases, temporary permissions and report routing outside the repository, linked to authoritative context. Saved permissions are context, not renewed authorization.
-- **Tracking declined or unavailable:** disclose the limitation and use a task-specific `handoff.md` outside the repository, preferably an existing artifact location or unique `/tmp` directory. Capture objective, supported flow, decisions/exclusions/trade-offs, worktree, stage, revision scope, permissions, spec/report paths, disposition, blockers and next action; link substantive detail. Temporary files can survive compaction but not guaranteed cleanup or machine loss; a `/tmp` pointer alone is not durable preservation. A missing project-ID parameter does not justify this fallback.
+- **Durable grounding:** the owning Context project and canonical design own shared understanding; the parent curates consequential findings under Context's own guidance.
+  - Do not create a parallel comprehensive handoff ledger or a child project per stage.
+  - Keep detailed QA/review/execution evidence with its native owner, linking material conclusions and limitations rather than copying reports.
+  - Stage changes alone require no checkpoint or bookkeeping turn.
+- **Transient execution:** keep any needed revision/worktree, resource leases, temporary permissions and report routing outside the repository, linked to authoritative context.
+  - Saved permissions are context, not renewed authorization.
+- **Tracking declined or unavailable:** disclose the limitation and use a task-specific `handoff.md` outside the repository, preferably an existing artifact location or unique `/tmp` directory.
+  - Capture objective, supported flow, decisions/exclusions/trade-offs, worktree, stage, revision scope, permissions, spec/report paths, disposition, blockers and next action; link substantive detail.
+  - Temporary files can survive compaction but not guaranteed cleanup or machine loss; a `/tmp` pointer alone is not durable preservation.
+  - A missing project-ID parameter does not justify this fallback.
 
 ### Reports and recovery
 
-Each child reads relevant grounding and full prior reports as needed. Its complete stage report—affected files, decisions, unresolved issues, commands/results and exact revision scope—is returned through the active harness's subagent reporting mechanism without requiring a duplicate summary file. Separate reports are for substantive supporting detail or workflow requirements; preserve prior evidence. Registered research file-report transport and QA Toolkit/native artifacts retain their reporting contracts. Parent-only fallback reports directly without claiming a native child result.
+- Each child reads relevant grounding and full prior reports as needed.
+- Its complete stage report—affected files, decisions, unresolved issues, commands/results and exact revision scope—is returned through the active harness's subagent reporting mechanism without requiring a duplicate summary file.
+- Separate reports are for substantive supporting detail or workflow requirements; preserve prior evidence.
+- Registered research file-report transport and QA Toolkit/native artifacts retain their reporting contracts.
+- Parent-only fallback reports directly without claiming a native child result.
 
-The parent reads full saved results when needed, not just notification summaries, checks consequential claims against code/scope and decides whether to proceed. After interruption/compaction, read current grounding/reports and reconcile live worktree and remote state before continuing; never replay edits or publication merely because context was lost. Never store credentials, PHI or sensitive payloads in memory or handoffs.
+- The parent reads full saved results when needed, not just notification summaries, checks consequential claims against code/scope and decides whether to proceed.
+- After interruption/compaction, read current grounding/reports and reconcile live worktree and remote state before continuing; never replay edits or publication merely because context was lost.
+- Never store credentials, PHI or sensitive payloads in memory or handoffs.
 
 ### User-requested fresh parent session
 

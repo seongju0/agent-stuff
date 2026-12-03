@@ -7,7 +7,7 @@ description: Review code changes for correctness, regressions, conventions, main
 
 Review the requested change without editing files. If no scope is given, review staged and unstaged changes against `HEAD`.
 
-Before step 1, read [Shared code-change guidance](../implement/references/code-changes.md). Apply it independently to the actual change; this skill owns findings, severity, questions and the test audit.
+Before step 1, read [Shared code-change guidance](../engineering/code-changes.md). Apply it independently to the actual change; this skill owns findings, severity, questions and the test audit.
 
 ## 1. Establish intent and scope
 
@@ -30,7 +30,7 @@ Cover the affected flow on the first pass. Use the relevant dimensions below; th
 | **Necessity and code quality** | Mechanisms serve supported needs; responsibilities are coherent, code is understandable and follows conventions, and performance concerns have concrete consequences. Check parallel workflows, scattered mode checks, misleading names and obscuring indirection within the change. |
 | **Verification and assurance** | Tests protect the meaningful caller-to-outcome and consumer contracts; the review's scope, checks and remaining gaps support its conclusion. Apply **Test review** below. |
 
-For consequential structural changes, read [Codebase Design](../codebase-design/SKILL.md). Assess caller burden, scattered policy, change locality and contracts that make consequential effects explicit—not conformity to a preferred pattern. A readability finding must name a concrete reasoning burden, maintenance impact and smaller clear alternative.
+For consequential structural changes, read [Codebase Design](../engineering/codebase-design.md). Assess caller burden, scattered policy, change locality and contracts that make consequential effects explicit—not conformity to a preferred pattern. A readability finding must name a concrete reasoning burden, maintenance impact and smaller clear alternative.
 
 ## 3. Separate defects from speculative extras
 
@@ -42,15 +42,13 @@ Connect each potential finding to the practical flow before reporting it:
 - **Why actionable:** identify the required behavior or invariant violated, and why existing validation, policy ownership or retained coverage is insufficient. Distinguish a contract violation from an accepted trade-off or merely possible hardening.
 - **Recommendation:** choose a justified fix, useful optional improvement, unresolved flow question or no action. Resolve consequential questions from code where practical; uncertainty alone does not make a finding.
 
-Use these connections to explain the judgment, not as mandatory report headings. A missing-guard concern needs the same evidence; proving a bypass exists does not by itself establish normal-flow breakage or a required fix.
-
-Decline speculative extras instead of making them findings or questions. Distinguish recommended material hardening from confirmed defects in required behavior; do not revive accepted non-requirements without a concrete conflict.
+Use these connections to explain the judgment, not as mandatory report headings. Missing-guard concerns need the same evidence: proving a bypass exists does not alone establish normal-flow breakage or a required fix. Decline speculative extras rather than making them findings or questions, distinguish material hardening from confirmed defects, and do not revive accepted non-requirements without a concrete conflict.
 
 **These defaults do not waive authorization, malformed-input rejection at a trust boundary, privacy/PHI, money or data integrity on a real path, however uncommon.** UI behavior is not enforcement. A security label grants no extra scope or permissions; surface material conflicts with accepted behavior or trade-offs.
 
 ## 4. Test review
 
-For every Test review, read the [shared testing policy](../implement/references/testing.md), including when no tests changed. Audit every changed test on the first pass, not just missing coverage; judge distinct regression protection rather than test volume.
+For every Test review, read [Tests](../engineering/tests.md) and [Mocking](../engineering/mocking.md), including when no tests changed. Audit every changed test on the first pass, not just missing coverage; judge distinct regression protection rather than test volume.
 
 - **Trace the claimed guarantee.** Check caller-to-outcome and consumer contracts against the actual setup and assertions. Do not demand browser coverage without a browser-facing contract.
 - **Audit meaningful mocks.** For internal decision, writer or orchestration stubs, name the wrong behavior that still passes because the stub bypasses the claimed guarantee. Mock use alone does not make a test tautological.

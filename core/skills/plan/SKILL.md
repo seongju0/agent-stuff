@@ -9,7 +9,7 @@ Decide what to build and write an implementation plan a smaller model can implem
 
 Start from research, a direct request or settled conversation context; no earlier workflow or document is required. Preserve settled decisions. Delegate bounded research or specification work when useful, but own the final plan. Do not automatically start another session.
 
-Before step 1, read [Shared code-change guidance](../implement/references/code-changes.md). Apply it to the proposed approach; this skill owns direction, specification and readiness.
+Before step 1, read [Shared code-change guidance](../engineering/code-changes.md). Apply it to the proposed approach; this skill owns direction, specification and readiness.
 
 ## 1. Agree the direction
 
@@ -28,7 +28,7 @@ Reuse existing behavior. Compare alternatives only for a real unresolved trade-o
 Read project instructions and the affected code and tests. Verify research assumptions, caller/consumer contracts and proposed locations against live code; a report is a starting point, not a substitute for inspection. Carry the agreed exclusions and trade-offs into the spec. Prefer existing helpers, standard libraries, platform features and installed dependencies.
 
 Read these guides when they apply:
-- [Codebase Design](../codebase-design/SKILL.md) for consequential structural choices. Settle the caller contract, responsibility owners and important effects; carry the decision into the spec.
+- [Codebase Design](../engineering/codebase-design.md) for consequential structural choices. Settle the caller contract, responsibility owners and important effects; carry the decision into the spec.
 - The external `vercel-react-best-practices` skill for React work, plus `vercel-composition-patterns` for component APIs or architecture.
 
 ## 3. Record what stays out
@@ -57,7 +57,7 @@ The implementer may choose routine syntax and formatting, not architecture or in
 
 ## 5. Test plan
 
-When writing the Test plan, read the [shared testing policy](../implement/references/testing.md). Plan once for the whole change, from the user-visible flow inward; retained coverage may suffice.
+When writing the Test plan, read [Tests](../engineering/tests.md) and [Mocking](../engineering/mocking.md). Plan once for the whole change, from the user-visible flow inward; retained coverage may suffice.
 
 - **Scenarios:** for each representative caller-level scenario, name the spec file, setup, trigger, asserted outcome/readback and regression it catches. Extend an existing spec first. Select supported actors, client types and versions where semantics differ; assert changed consumer decisions through those consumers, not just the new operation's success.
 - **Execution:** name the workflow/spec that owns the proof and its real/stubbed boundaries. Note optional same-run capture for browser workflows; follow the shared policy's browser/backend split.
@@ -75,4 +75,6 @@ An unanswered flow question blocks only if its answer changes the core design. O
 
 Present the spec in conversation unless the user or workflow names another destination. Under delegation, return the spec body and relevant context for the parent to curate. When delegated through deliver, return the complete stage report through the active harness's subagent reporting mechanism without a duplicate report file.
 
-The standalone owner or parent preserves substantive specs, including useful blocked drafts, in one authoritative home; inline presentation alone is not preservation. Follow the host's memory ownership rules: save or update a design artifact under the attached Context owner, or use Markdown in a unique task-specific `/tmp` directory when genuinely unattached, disclosing temporary durability. If attached writes are unavailable, disclose the gap rather than claiming a save or silently switching homes; under delegation, the parent saves the result. Preliminary direction questions need not create an artifact; preserve blocked drafts under the host's artifact rules without replacing approved direction. Saving does not authorize knowledge promotion. Stop after the spec; do not automatically invoke the `implement` skill.
+- The standalone owner or parent preserves substantive specs, including useful blocked drafts, in one authoritative home; inline presentation alone is not preservation. Follow the host's memory ownership rules: save or update a design artifact under the attached Context owner, or use Markdown in a unique task-specific `/tmp` directory when genuinely unattached, disclosing temporary durability.
+- If attached writes are unavailable, disclose the gap rather than claiming a save or silently switching homes; under delegation, the parent saves the result.
+- Preliminary direction questions need not create an artifact; preserve blocked drafts under the host's artifact rules without replacing approved direction. Saving does not authorize knowledge promotion. Stop after the spec; do not automatically invoke the `implement` skill.

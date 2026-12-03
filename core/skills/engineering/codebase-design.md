@@ -1,8 +1,3 @@
----
-name: codebase-design
-description: Shared architecture guidance for module boundaries, caller contracts, ownership and testability. Use for consequential structural choices during planning, implementation, review or delivery, or when simplifying scattered orchestration and comparing interfaces. Supports the stage skills; does not orchestrate their workflow.
----
-
 # Codebase Design
 
 Make the real flow easier to use, understand and change. Put coherent behavior behind a small, honest caller contract; concentrate decisions with their owner instead of making every caller reconstruct them. Add structure only when it reduces demonstrated complexity.
@@ -49,18 +44,10 @@ Do not force ports, adapters or dependency injection across the application. Ext
 
 ## Test the meaningful interface
 
-Exercise the operation real callers use with real internal collaborators. Assert results, persisted state and consequential effects, not incidental internal wiring. Do not stub the decision or writer the scenario claims to prove.
-
-When consolidating implementation, replace redundant tests rather than layering another suite over the same guarantee—but delete only after identifying retained or replacement coverage. Preserve distinct authorization, rollback, partial-effect and compatibility protection. Keep focused tests for complex logic when they protect a distinct regression that caller-level scenarios do not adequately cover; purity is not the deciding criterion. Interface-level testing is not a ban on useful internal tests; follow the stage's test policy.
+Good boundaries let callers and tests exercise real internal collaborators and assert outcomes rather than internal wiring. When consolidating modules, replace redundant suites only after naming retained or replacement coverage. For test work, follow [Tests](tests.md) and [Mocking](mocking.md) under the active stage's read triggers for scenario selection, focused internal tests, distinct protections and substitution limits.
 
 ## Compare alternatives for a real choice
 
 For an unresolved, consequential interface choice, sketch at least one materially different alternative before committing. Compare caller burden, ownership, change locality, seam placement and verification. Use a small caller example to expose differences; recommend the simplest approach that meets the supported flow and explain the relevant trade-off.
 
 Scale the exercise to the decision. A brief local comparison may suffice; use independent agents only when they add useful scrutiny under the global delegation rules. Do not manufacture flexibility requirements, mandate agent fan-out or reopen accepted architecture. This is a reasoning tool, not an extra approval ceremony or required document.
-
-## Sources and adaptation
-
-Synthesized from Matt Pocock's [Codebase Design](https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md), [Deepening](https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/DEEPENING.md), and [Design It Twice](https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/DESIGN-IT-TWICE.md).
-
-Retains depth, locality, explicit contracts and alternative designs as practical diagnostics; deliberately does not adopt mandatory terminology, adapter counts, blanket unit-test deletion or automatic multi-agent design exercises.

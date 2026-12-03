@@ -1,10 +1,10 @@
 # peer-review
 
-A small PR-facing entry point for evaluation. It reuses `review` for correctness, compatibility, effects, test quality and findings, and `codebase-design` for pragmatic design reasoning. Shared `implement/references/code-changes.md` owns cross-stage necessity and principles guidance.
+A small PR-facing entry point for evaluation. It reuses `review` for correctness, compatibility, effects, test quality and findings, and [Codebase Design](../engineering/codebase-design.md) for pragmatic design reasoning. Shared [code-change guidance](../engineering/code-changes.md) owns cross-stage necessity and principles guidance.
 
 ## Adopt and use
 
-Copy this directory with sibling `review/`, `codebase-design/`, `walkthrough/` and `implement/` (Review requires `implement/references/code-changes.md` and `implement/references/testing.md`). Walkthrough guides the explanation of findings; Review owns practical-flow actionability and severity. Preserve existing files and local changes when updating.
+Copy this directory with sibling `review/`, `walkthrough/` and the reference-only [engineering bundle](../engineering/README.md). Review and Peer review read the shared engineering references (code changes, codebase design, tests and mocking) directly when their triggers apply. Walkthrough guides the explanation of findings; Review owns practical-flow actionability and severity. Preserve existing files and local changes when updating.
 
 Invoke `peer-review` on a PR URL (for example, `/skill:peer-review https://github.com/OWNER/REPO/pull/123` in Pi, or by referencing the PR URL in chat):
 

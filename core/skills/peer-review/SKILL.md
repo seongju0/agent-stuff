@@ -5,7 +5,7 @@ description: Evaluate a pull request for correctness, compatibility, ripple effe
 
 # Peer review
 
-Evaluate the requested PR using [Review](../review/SKILL.md) and [Codebase Design](../codebase-design/SKILL.md); read both and their applicable references. They own the rubric, testing policy, severity and necessity standards. Load relevant project/language guidance, including the framework skills required by Review. Do not duplicate those standards into another checklist.
+Evaluate the requested PR using [Review](../review/SKILL.md) and [Codebase Design](../engineering/codebase-design.md); read both and their applicable references. Review owns the rubric, severity and test-audit workflow; the shared engineering references own necessity, design, tests and mocking guidance. Load relevant project/language guidance, including the framework skills required by Review. Do not maintain a separate PR checklist.
 
 ## Establish the change
 
@@ -26,7 +26,7 @@ Keep source inspection separate from executing the PR:
 
 ## Evaluate
 
-Apply Review's correctness, trust-boundary, compatibility, failure and test checks, and Codebase Design's ownership/caller-contract guidance. Use the [shared code-change guidance](../implement/references/code-changes.md) required by Review for necessity and principle-based reasoning; do not maintain a separate PR rubric.
+Apply Review's correctness, trust-boundary, compatibility, failure and test checks, and Codebase Design's ownership/caller-contract guidance. Read and apply the [shared code-change guidance](../engineering/code-changes.md) required by Review for necessity and principle-based reasoning. For every Test review, read [Tests](../engineering/tests.md) and [Mocking](../engineering/mocking.md), including when no tests changed.
 
 Keep small PRs single-agent. Delegate a coherent flow or specialist concern only when it saves work or adds scrutiny, following the host's delegation rules. Supply pinned scope, intent, exclusions and required skill paths; workers remain read-only. The parent verifies and deduplicates their evidence before reporting. No fixed panel or per-file fan-out.
 
@@ -36,8 +36,15 @@ Lead with confirmed findings, ordered by severity. Each gives a short consequenc
 
 Read and apply [Walkthrough](../walkthrough/SKILL.md) to explain findings. Use a concrete situation and the smallest useful flow, before/after or example beside the explanation; a simple point may need only a sentence. Do not require a diagram per finding or a full PR walkthrough.
 
-For each actionable finding or useful optional suggestion, show the intended GitHub review comment and its target `file:line`. Use `[severity-class]`: lowercase severity from Review's applicable scale, then `fix` for a confirmed defect or `nit` for an optional improvement with a demonstrated benefit (for example, `[minor-fix]` or `[minor-nit]`). Severity describes impact; class describes the requested action. After the prefix, start with a direct action such as “Update” or “Distinguish,” not “Please.” Keep the author-facing comment self-contained and concise, with the trigger, consequence and smallest justified request; include an illustration only when useful. The chat explanation supports the user's judgment; the comment is the proposed wording, not another full report.
+For each actionable finding or useful optional suggestion, show the intended GitHub review comment and its target `file:line`. Use `[severity-class]` with lowercase severity from Review's applicable scale:
 
-Keep non-findings separate: `[flag]` raises an unresolved flow question or concern needing clarification; `[note]` supplies useful context without requesting a change. Neither asserts a defect, carries an invented severity or automatically blocks approval. Use them only when useful, not as required report sections or a reason to manufacture comments. A flag can start “Clarify”; a note can state its context directly. Do not label an unconfirmed defect as a fix or nit. No findings is valid. Include Review's test recommendations and meaningful scope/check limits, distinguishing inspected code, reported CI and executed tests.
+- `[severity-fix]`: a confirmed defect, such as `[minor-fix]`.
+- `[severity-nit]`: an optional improvement with a demonstrated benefit, such as `[minor-nit]`.
+- `[flag]`: a separate unresolved flow question or concern needing clarification; it can start “Clarify.”
+- `[note]`: separate useful context without requesting a change.
+
+Severity describes impact; class describes the requested action. Start fixes/nits with a direct action such as “Update” or “Distinguish,” not “Please.” Keep author-facing comments self-contained and concise, with trigger, consequence and smallest justified request; illustrate only when useful. The chat explanation supports the user's judgment; the comment is proposed wording, not another full report.
+
+Flags and notes do not assert defects, carry severity or automatically block approval. Use them only when useful, not as required sections or reasons to manufacture comments. Do not label an unconfirmed defect as a fix or nit. No findings is valid. Include Review's test recommendations and meaningful scope/check limits, distinguishing inspected code, reported CI and executed tests.
 
 Reply in chat unless another destination is requested. Proposed comments are drafts, not permission to post or submit a GitHub review. If the user also asks for an explanation of the PR, read Walkthrough's PR guidance and explain without repeating the findings. Explanation alone is not a completed review; a clean review is not merge approval.

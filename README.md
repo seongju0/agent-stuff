@@ -6,6 +6,7 @@ Portable agent skills and guidance, plus Pi-specific extensions and example sett
 
 - [Development](AGENTS.md)
 - [Shared agent instructions](core/AGENTS.md)
+- [Shared engineering references](core/skills/engineering/README.md): code changes, design, tests, mocking and observability
 - [Pi example settings](pi/settings.base.json)
 
 ## Skills
@@ -14,7 +15,6 @@ Portable agent skills and guidance, plus Pi-specific extensions and example sett
 | --- | --- |
 | [agy-review](core/skills/agy-review/SKILL.md) | Start an interactive AGY reviewer with optional Context attachment |
 | [checkout](core/skills/checkout/SKILL.md) | Cache and refresh repositories for inspection |
-| [codebase-design](core/skills/codebase-design/SKILL.md) | Define module boundaries and caller contracts |
 | [deliver](core/skills/deliver/SKILL.md) | Implement, review and open a draft PR |
 | [draft-pr](core/skills/draft-pr/SKILL.md) | Create draft PRs and refine titles and descriptions |
 | [herdr](core/skills/herdr/SKILL.md) | Use Herdr Core for terminal and session work |

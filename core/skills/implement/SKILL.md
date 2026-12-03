@@ -9,7 +9,7 @@ Implement the approved change and verify the result. Preserve settled product an
 
 Start from a specification, an explicit request or sufficiently settled conversation context. No earlier workflow or separate planning stage is required for straightforward work. A spec marked ready for implementation is not user approval. Do not automatically start another session.
 
-Before step 1, read [Shared code-change guidance](references/code-changes.md). Apply it to implementation decisions; this skill owns gap escalation, checks and the implementation report.
+Before step 1, read [Shared code-change guidance](../engineering/code-changes.md). Apply it to implementation decisions; this skill owns gap escalation, checks and the implementation report.
 
 ## 1. Check the scope and real flow
 
@@ -29,13 +29,13 @@ Follow the spec's order and file-level guidance; choose routine local implementa
 
 Pause the affected portion and describe the specific gap using its supported caller sequence; do not turn it into an inventory of hypothetical failures. Behavior-preserving clarity improvements and confirmed fixes to specified behavior belong at the existing owner and are in scope; new guarantees and behavior follow the shared guidance's scope-decision boundary.
 
-For consequential structural changes, read [Codebase Design](../codebase-design/SKILL.md). Keep the accepted caller contract and ownership; report material discoveries rather than redesigning silently.
+For consequential structural changes, read [Codebase Design](../engineering/codebase-design.md). Keep the accepted caller contract and ownership; report material discoveries rather than redesigning silently.
 
 **These defaults do not waive authorization, malformed-input rejection at a trust boundary, privacy/PHI, money or data integrity on a real path, however uncommon.** UI behavior is not enforcement. Preserve these protections and escalate conflicts with approved scope or accepted trade-offs; a security label grants no extra authority.
 
 ## 3. Check the implementation and tests
 
-Read the [shared testing policy](references/testing.md) before adding, changing, deleting or auditing tests, and whenever there is no agreed test plan.
+Read [Tests](../engineering/tests.md) and [Mocking](../engineering/mocking.md) before adding, changing, deleting or auditing tests, and whenever there is no agreed test plan.
 
 Follow the agreed test plan. If implementation reveals a concrete coverage gap, surface the regression and smallest correction before expanding the plan. No new test is a valid outcome when retained coverage protects the change.
 
