@@ -1,7 +1,11 @@
 // Run: node pi/extensions/subagent/tests/test.mjs
-// Real Pi extension loader and real child processes; fake RPC CLI, no providers or user settings.
+// Real Pi loader/SDK/CLI and child processes; deterministic RPC and synthetic
+// model boundaries, scratch settings/SQLite and local fake MCP only.
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, writeFile, rm, stat, cp, rename, symlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { prepareContextArtifacts, contextReadInstructions } from '../context.ts';
+import fs, { mkdtemp, mkdir, readFile, writeFile, rm, stat, cp, rename, symlink } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -42,12 +46,15 @@ async function instance({ id = `parent-${instances.length}`, branch = [], flag, 
     { provider: 'test', id: 'unsafe-router', api: 'pi-virtual' },
   ];
   const ctx = {
-    cwd: scratch, mode, model: models[0], thinkingLevel: 'high',
+    cwd: scratch, mode, hasUI: true, model: models[0], thinkingLevel: 'high',
+    isIdle: () => !state.busy,
     sessionManager: { getSessionId: () => state.id, getBranch: () => state.branch },
     modelRegistry: { find: (provider, id) => models.find((model) => model.provider === provider && model.id === id), getAvailable: () => models },
     isProjectTrusted: () => true, hasPendingMessages: () => state.queue.length > 0,
     ui: {
       notify: (text) => state.warnings.push(text),
+      confirm: async () => false,
+      setStatus: () => {},
       custom: (factory, options) => new Promise(resolve => {
         state.customCalls++;
         assert.equal(options.overlay, true);
@@ -83,6 +90,13 @@ async function instance({ id = `parent-${instances.length}`, branch = [], flag, 
   instances.push(item);
   await emit({ type: 'session_start', reason: 'startup' });
   return item;
+}
+async function legacySnapshot(owner, name, { web = false, mcpServers = [], contextRead } = {}) {
+  const id = randomUUID();
+  const childDirectory = join(process.env.PI_CODING_AGENT_DIR, 'subagents', owner, id);
+  await mkdir(childDirectory, { recursive: true });
+  await writeFile(join(childDirectory, 'instructions.md'), `Saved legacy child instructions.${contextRead ? contextReadInstructions(contextRead) : ''}`);
+  return { type: 'custom', customType: 'subagent-state', data: { id, owner, name, cwd: scratch, directory: childDirectory, requestedModel: 'test/chosen', model: 'test/chosen', state: 'closed', web, mcpServers, ...(contextRead ? { contextRead } : {}) } };
 }
 async function snapshot(parent, id) { return (await parent.call({ action: 'status', id })).details; }
 function widget(parent, width = 240) { return parent.state.widgets.get('subagent').render(width); }
@@ -151,13 +165,15 @@ try {
   assert.equal((await snapshot(parent, first.id)).model, 'test/chosen');
   assert.equal((await snapshot(parent, first.id)).thinkingLevel, 'high');
   const firstLaunch = (await logs()).find((line) => line.type === 'launch');
-  for (const flag of ['--no-extensions', '--no-mcp', '--approve']) assert(firstLaunch.args.includes(flag));
+  assert(firstLaunch.args.includes('--approve'));
+  for (const flag of ['--no-extensions', '--no-mcp', '--tools']) assert(!firstLaunch.args.includes(flag));
   assert(!firstLaunch.args.includes('--no-skills'), 'native skill discovery remains enabled');
   assert.equal(firstLaunch.subagent, '1');
-  assert.equal(firstLaunch.args[firstLaunch.args.indexOf('--extension') + 1], 'builtin:codemode');
-  assert.equal(first.web, true, 'all new subagents have web search by default');
-  assert(firstLaunch.args.includes(join(directory, '../../web-search/index.ts')));
-  assert(firstLaunch.args.includes('read,bash,edit,write,grep,find,ls,codemode,web_search'));
+  assert.equal(firstLaunch.protocol, '2');
+  assert.equal(firstLaunch.args[firstLaunch.args.indexOf('--extension') + 1], join(directory, '../index.ts'));
+  assert.deepEqual(first.startup, { version: 2, resourceArgs: [] });
+  assert(!Object.hasOwn(first, 'web'));
+  assert(!Object.hasOwn(first, 'mcpServers'));
   assert(!firstLaunch.args.includes('--no-session'));
   assert.equal((await stat((await snapshot(parent, first.id)).latest.resultPath)).mode & 0o777, 0o600);
 
@@ -264,6 +280,211 @@ try {
   assert.doesNotMatch(view(flagged), /openai\//);
   await stopAll(flagged);
 
+  // Only ordinary runtime-origin send_message errors fail the active run.
+  const deliveryParent=await instance();
+  const deliveryChild=(await deliveryParent.call({action:'spawn',name:'runtime-delivery-fault',message:'delivery-fault'})).details;
+  await until(()=>deliveryParent.state.reports.length===1,'runtime delivery failure report');
+  const deliverySummary=(await snapshot(deliveryParent,deliveryChild.id)).latest;
+  assert.equal(deliverySummary.outcome,'failed');
+  assert.match(deliverySummary.error,/Runtime message delivery failed.*uncorrelated send_message/);
+  assert(deliverySummary.error.length<=1000);
+  const deliveryFile=await readFile(deliverySummary.resultPath,'utf8');
+  assert.match(deliveryFile,/Preserved native answer before delivery failure/);
+  assert(deliveryFile.split('## Diagnostic\n\n')[1].split('\n\n## Answer')[0].length<=1000);
+  const deliveryPid=(await logs()).find(row=>row.type==='launch' && row.child===deliveryChild.id).pid;
+  await until(()=>{try {process.kill(deliveryPid,0);return false;} catch(error) {assert.equal(error.code,'ESRCH');return true;}},'failed transport closes');
+  assert.equal((await deliveryParent.call({action:'send',id:deliveryChild.id,message:'normal explicit recovery'})).details.accepted,true);
+  await until(()=>deliveryParent.state.reports.length===2);
+  assert.equal((await snapshot(deliveryParent,deliveryChild.id)).latest.outcome,'completed');
+  await stopAll(deliveryParent);
+  const nonfatalParent=await instance();
+  for(const qualifier of ['extension-origin','other-event']) {
+    const child=(await nonfatalParent.call({action:'spawn',name:qualifier,message:`nonfatal-delivery ${qualifier}`})).details;
+    await until(async()=>(await snapshot(nonfatalParent,child.id)).latest.outcome==='completed');
+    assert.match((await snapshot(nonfatalParent,child.id)).latest.error,/Nonfatal delivery diagnostic/);
+  }
+  await stopAll(nonfatalParent);
+
+  // CLI choices are captured, not arbitrary argv or unknown flag values.
+  const originalArgs = [...process.argv];
+  const overrideCwd=join(scratch,'cli-override-target');await mkdir(overrideCwd);
+  try {
+    for (const extra of [['--provider-boolean','POSITIONAL_SECRET'],['--provider-token=VALUE_SECRET'],['--agent-dir=VALUE_SECRET'],['--agent-dir','--','--provider-token=VALUE_SECRET']]) {
+      process.argv.splice(2,process.argv.length,...extra);
+      const beforeChildren = (await parent.call({action:'status'})).details.length;
+      const beforeLaunches = (await logs()).length;
+      await assert.rejects(parent.call({action:'spawn',name:'unknown-cli',message:'normal',cwd:extra[0].includes('=')?overrideCwd:scratch}),error=>{
+        assert.match(error.message,/extension-specific CLI overrides/);
+        assert.doesNotMatch(error.message,/POSITIONAL_SECRET|VALUE_SECRET|provider-token|provider-boolean/);return true;
+      });
+      assert.equal((await parent.call({action:'status'})).details.length,beforeChildren);
+      assert.equal((await logs()).length,beforeLaunches);
+      const reopen = await parent.call({action:'send',id:first.id,message:'must not submit'});
+      assert.equal(reopen.isError,true);
+      assert.equal((await logs()).length,beforeLaunches,'unknown flags block reopen before process/task effects');
+    }
+    process.argv.splice(2,process.argv.length,'--extension','./synthetic-cli.ts','--tools','read,bash','--exclude-tools','write','--no-mcp','--no-context-files','--api-key','API_SECRET','--system-prompt','PARENT_PROMPT','--session','PARENT_SESSION','--agent-dir','AGENT_DIR_VALUE','--agent-dir','--provider-directory-named-value','--','--extension','POST_BOUNDARY_EXTENSION','--provider-token=BOUNDARY_SECRET','--agent-dir');
+    const effectiveAgentDir=process.env.PI_CODING_AGENT_DIR;
+    const resources = await instance({flag:'test/explicit'});
+    const resourceReceipt = await resources.call({action:'spawn',name:'resources',message:'normal'});
+    assert.equal(resourceReceipt.details.accepted,true,'core --agent-dir pairs and post-- messages must not block spawn');
+    const configured=resourceReceipt.details;
+    assert.deepEqual(configured.startup,{version:2,resourceArgs:['--tools','read,bash','--exclude-tools','write','--no-mcp','--no-context-files','--extension',resolve(process.cwd(),'synthetic-cli.ts')]});
+    await until(()=>resources.state.reports.length===1);
+    const argv=(await logs()).find(row=>row.type==='launch' && row.child===configured.id).args;
+    assert.equal(argv[argv.indexOf('--subagent-model')+1],'test/explicit','manager flag is forwarded transiently from typed getFlag');
+    assert.doesNotMatch(JSON.stringify(configured.startup)+JSON.stringify(argv),/API_SECRET|PARENT_PROMPT|PARENT_SESSION|AGENT_DIR_VALUE|provider-directory-named-value|POST_BOUNDARY_EXTENSION|BOUNDARY_SECRET|--agent-dir/);
+    assert.equal(process.env.PI_CODING_AGENT_DIR,effectiveAgentDir,'raw core preprocessing must not mutate the effective environment');
+    await stopAll(resources);
+    const resourceReopen=await resources.call({action:'send',id:configured.id,message:'normal core-agent-dir reopen'});
+    assert.equal(resourceReopen.details.accepted,true,'--agent-dir must not block an ordinary process reopen');
+    await until(()=>resources.state.reports.length===2);
+    assert.deepEqual((await snapshot(resources,configured.id)).startup,configured.startup);
+    const reopenedArgv=(await logs()).filter(row=>row.type==='launch' && row.child===configured.id).at(-1).args;
+    assert.doesNotMatch(JSON.stringify(reopenedArgv),/AGENT_DIR_VALUE|provider-directory-named-value|POST_BOUNDARY_EXTENSION|BOUNDARY_SECRET|--agent-dir/);
+    await stopAll(resources);
+    process.argv.splice(0,process.argv.length,...originalArgs);
+    for (const bad of [{version:3,resourceArgs:[]},{version:2,resourceArgs:['--api-key','not-allowed']},{version:2,resourceArgs:[],extra:true}]) {
+      const branch=structuredClone(resources.state.branch);
+      for(const row of branch) if(row.data?.id===configured.id) row.data.startup=bad;
+      const restored=await instance({id:resources.state.id,branch});
+      const beforeLaunches=(await logs()).length;
+      const result=await restored.call({action:'send',id:configured.id,message:'invalid snapshot'});
+      assert.equal(result.isError,true);
+      assert.equal((await logs()).length,beforeLaunches);
+    }
+    const mixedBranch=structuredClone(resources.state.branch);
+    for(const row of mixedBranch) if(row.data?.id===configured.id) row.data.web=false;
+    const mixed=await instance({id:resources.state.id,branch:mixedBranch});
+    assert.match((await mixed.call({action:'send',id:configured.id,message:'mixed'})).details.error,/legacy capability restrictions/);
+  } finally { process.argv.splice(0,process.argv.length,...originalArgs); }
+
+  // A root TUI turn abort leaves accepted workers' active and queued dialogs alone.
+  const abortDialogs = await instance();
+  const abortModals = [];
+  abortDialogs.ctx.ui.confirm = (_title, _message, options) => new Promise(resolve => {
+    const modal = { signal: options.signal, answer: resolve };
+    options.signal.addEventListener('abort', () => resolve(undefined), { once: true });
+    abortModals.push(modal);
+  });
+  const activeDialogRun = abortDialogs.call({ action: 'spawn', name: 'active-on-abort', message: 'dialog-confirm' });
+  await until(() => abortModals.length === 1);
+  const queuedDialogRun = abortDialogs.call({ action: 'spawn', name: 'queued-on-abort', message: 'dialog-confirm' });
+  await until(() => abortDialogs.state.warnings.length === 2, 'second dialog queued');
+  await abortDialogs.emit({ type: 'agent_settled', aborted: true });
+  assert.equal(abortModals[0].signal.aborted, false, 'root turn abort does not dismiss the active child dialog');
+  assert.equal(abortModals.length, 1, 'queued dialog still waits behind the active dialog');
+  assert.equal(abortDialogs.state.reports.length, 0);
+  abortModals[0].answer(false);
+  await until(() => abortModals.length === 2, 'queued dialog survives root abort and opens normally');
+  assert.equal(abortModals[1].signal.aborted, false);
+  abortModals[1].answer(false);
+  const dialogReceipts = await Promise.all([activeDialogRun, queuedDialogRun]);
+  await until(() => abortDialogs.state.reports.length === 2);
+  for (const receipt of dialogReceipts) {
+    const replies = (await logs()).filter(row => row.child === receipt.details.id && row.command?.type === 'extension_ui_response');
+    assert.equal(replies.length, 1);
+    assert.equal(replies[0].command.confirmed, false);
+    assert.notEqual(replies[0].command.cancelled, true, 'only the human answer reaches either worker');
+  }
+  await stopAll(abortDialogs);
+
+  // Dialogs are FIFO and owner/run/request fenced; waiting never blocks stdout.
+  const dialogParent=await instance();
+  const modals=[];
+  let activeModals=0;
+  for(const method of ['confirm','select','input','editor']) dialogParent.ctx.ui[method]=(...args)=>new Promise(resolve=>{
+    activeModals++;
+    const options=args.at(-1);
+    const item={method,args,answer:value=>{if(item.answered)return;item.answered=true;activeModals--;resolve(value);}};
+    if(options?.signal) options.signal.addEventListener('abort',()=>item.answer(undefined),{once:true});
+    modals.push(item);
+    assert.equal(activeModals,1,'only one direct modal is displayed');
+  });
+  const confirmRun=dialogParent.call({action:'spawn',name:'confirm-owner',message:'dialog-confirm'});
+  await until(()=>modals.length===1);
+  const timedRun=dialogParent.call({action:'spawn',name:'queued-timeout',message:'dialog-input timeout'});
+  await until(()=>dialogParent.state.warnings.length>=2,'RPC notifications continue while first dialog waits');
+  await timedRun;
+  assert.equal(modals.length,1,'expired queued input never displays');
+  assert.match(modals[0].args[0],/confirm-owner.*Synthetic question/);
+  assert.equal(modals[0].args[1],'Allow synthetic operation?');
+  // A real outstanding prompt RPC must retain its remaining budget during a
+  // human wait longer than COMMAND_TIMEOUT. Do not shorten the production clock.
+  await delay(31_000);
+  assert.equal(dialogParent.state.reports.length,1,'the 30-second RPC budget is paused during the human wait');
+  modals[0].answer(false);
+  await confirmRun;
+  await until(()=>dialogParent.state.reports.length===2);
+  for(const report of dialogParent.state.reports) {
+    assert.match(report.message.content,/Synthetic diagnostic survives/);
+    const nativeFile=await readFile(report.message.details.resultPath,'utf8');
+    assert.match(nativeFile,/Synthetic diagnostic survives/);
+  }
+  for(const method of ['select','input','editor']) {
+    const count=modals.length;
+    const run=dialogParent.call({action:'spawn',name:`${method}-owner`,message:`dialog-${method}`});
+    await until(()=>modals.length===count+1);
+    const modal=modals.at(-1);
+    if(method==='select') assert.deepEqual(modal.args[1],['A','B']);
+    if(method==='input') assert.equal(modal.args[1],'placeholder');
+    if(method==='editor') assert.equal(modal.args[1],'SECRET_PREFILL');
+    modal.answer(method==='select'?'B':'synthetic answer');
+    const receipt=await run;
+    await until(()=>dialogParent.state.reports.some(row=>row.message.details.childId===receipt.details.id));
+    await dialogParent.call({action:'stop',id:receipt.details.id});
+  }
+  await stopAll(dialogParent);
+  const editorCount=modals.length;
+  const editorRun=dialogParent.call({action:'spawn',name:'editor-stop',message:'dialog-editor'});
+  await until(()=>modals.length===editorCount+1);
+  const editorId=(await dialogParent.call({action:'status',name:'editor-stop'})).details.id;
+  const stopStarted=Date.now();
+  await dialogParent.call({action:'stop',id:editorId});
+  assert(Date.now()-stopStarted<2500,'stop releases paused RPC budgets without awaiting editor dismissal');
+  await editorRun;
+  const reopenedEditor=await dialogParent.call({action:'send',id:editorId,message:'normal after editor stop'});
+  assert.equal(reopenedEditor.details.accepted,true);
+  await until(()=>dialogParent.state.reports.some(row=>row.message.details.runId===reopenedEditor.details.runId),'reopened editor owner finishes independently');
+  const beforeLate=(await logs()).filter(row=>row.child===editorId && row.command?.type==='extension_ui_response').length;
+  modals.at(-1).answer('LATE EDITOR ANSWER');
+  await delay(20);
+  assert.equal((await logs()).filter(row=>row.child===editorId && row.command?.type==='extension_ui_response').length,beforeLate,'late editor answer cannot reach a closed/reopened request');
+  assert.doesNotMatch(JSON.stringify(dialogParent.state.branch),/SECRET_PREFILL|LATE EDITOR ANSWER|synthetic answer/);
+  await stopAll(dialogParent);
+  const noUI=await instance();noUI.ctx.hasUI=false;
+  const deniedUI=await noUI.call({action:'spawn',name:'no-supported-ui',message:'dialog-confirm'});
+  await until(()=>noUI.state.reports.length===1);
+  assert.match(noUI.state.reports[0].message.content,/no supported owner UI/);
+  await stopAll(noUI);
+  const navigationDialogs=await instance();
+  let dismissed=0;
+  navigationDialogs.ctx.ui.confirm=(_title,_message,options)=>new Promise(resolve=>options.signal.addEventListener('abort',()=>{dismissed++;resolve(false);},{once:true}));
+  const navigating=navigationDialogs.call({action:'spawn',name:'navigation-dialog',message:'dialog-confirm'});
+  await until(()=>navigationDialogs.state.warnings.length===1,'dialog is active before navigation');
+  const navigationBranch=structuredClone(navigationDialogs.state.branch);
+  navigationDialogs.state.branch=[];
+  await navigationDialogs.emit({type:'session_tree',newLeafId:null});
+  await navigating;
+  assert.equal(dismissed,1,'navigation dismisses owned cancellable direct dialog');
+  assert.equal(navigationDialogs.state.reports.length,0,'abandoned runtime cannot report a stale answer');
+  const reopenedDialog=await instance({id:navigationDialogs.state.id,branch:navigationBranch});
+  const reopenedReceipt=await reopenedDialog.call({action:'send',name:'navigation-dialog',message:'normal after navigation'});
+  assert.equal(reopenedReceipt.details.accepted,true);
+  await until(()=>reopenedDialog.state.reports.length===1);
+  await stopAll(reopenedDialog);
+  process.env.TEST_SUBAGENT_STARTUP_DIALOG='1';
+  try {
+    const before=modals.length;
+    const started=Date.now();
+    const blocked=await dialogParent.call({action:'spawn',name:'startup-modal',message:'must not submit'});
+    assert.equal(blocked.isError,true);
+    assert.match(blocked.details.error,/blocking startup dialog before get_state/);
+    assert(Date.now()-started<2500,'startup prerequisite fails immediately, not after get_state timeout');
+    assert.equal(modals.length,before);
+    assert(!(await logs()).some(row=>row.child===blocked.details.id && row.command?.type==='prompt'));
+  } finally { delete process.env.TEST_SUBAGENT_STARTUP_DIALOG; }
+
   // Ordinary delegation must work even with no optional Context source.
   const contextPackage = process.env.CONTEXT_PACKAGE_DIR?.trim();
   delete process.env.CONTEXT_PACKAGE_DIR;
@@ -271,10 +492,12 @@ try {
   await cp(join(directory, '..'), join(copiedExtensions, 'subagent'), { recursive: true });
   await cp(join(directory, '../../lib'), join(copiedExtensions, 'lib'), { recursive: true });
   const optional = await instance({ entry: join(copiedExtensions, 'subagent/index.ts') });
-  const noContext = await optional.call({ action: 'spawn', name: 'without-context', message: 'normal', web: false });
+  const noContext = await optional.call({ action: 'spawn', name: 'without-context', message: 'normal' });
   assert.equal(noContext.details.accepted, true);
   await until(() => optional.state.reports.length === 1); await stopAll(optional);
-  await assert.rejects(optional.call({ action: 'spawn', name: 'missing-adjacent-context', message: 'normal', web: false, contextArtifacts: [{ id: 'unavailable', artifact_id: 'unavailable', expected_version: 'unavailable' }] }), /requires either CONTEXT_PACKAGE_DIR or the adjacent Context/);
+  for (const removed of [{ web: false }, { mcpServers: [] }, { contextArtifacts: [] }]) {
+    await assert.rejects(optional.call({ action: 'spawn', name: 'removed', message: 'normal', ...removed }), /were removed/);
+  }
 
   // Opt-in external integration: actual launch, generated wrapper, real SDK and SQLite.
   if (contextPackage) {
@@ -291,10 +514,13 @@ try {
     assert.equal(assignedTargets.length, 2, 'API4 fixtures expose two independent topics');
     const { createAgentSession, SessionManager, SettingsManager, ModelRuntime } = await import(pathToFileURL(join(root, 'dist/index.js')));
     const modelRuntime = await ModelRuntime.create({ authPath: join(scratch, 'reader-auth.json'), modelsPath: null, modelsStorePath: join(scratch, 'reader-models.json'), allowModelNetwork: false });
-    const scoped = await instance();
+    const scopedOwner = randomUUID();
+    const scopedBranch = [];
+    for (const [index, target] of assignedTargets.entries()) scopedBranch.push(await legacySnapshot(scopedOwner, `scoped-${index}`, { contextRead: await prepareContextArtifacts([target]) }));
+    const scoped = await instance({ id: scopedOwner, branch: scopedBranch });
     const scopedChildren = [];
-    for (const [index, target] of assignedTargets.entries()) {
-      const receipt = await scoped.call({ action: 'spawn', name: `scoped-${index}`, message: 'normal', web: false, cwd: scratch, contextArtifacts: [target] });
+    for (const [index] of assignedTargets.entries()) {
+      const receipt = await scoped.call({ action: 'send', name: `scoped-${index}`, message: 'normal' });
       assert.equal(receipt.details.accepted, true);
       scopedChildren.push(receipt.details);
     }
@@ -361,15 +587,13 @@ try {
       assert.doesNotMatch(instructions, /UNTRUSTED-CATALOG/);
     }
     const fixed = scopedChildren[0];
-    for (const action of ['send', 'status', 'stop']) await assert.rejects(scoped.call({ action, id: fixed.id, message: 'normal', contextArtifacts: [assignedTargets[1]] }), /spawn-only/);
+    for (const action of ['send', 'status', 'stop']) await assert.rejects(scoped.call({ action, id: fixed.id, message: 'normal', contextArtifacts: [assignedTargets[1]] }), /were removed/);
     await scoped.call({ action: 'send', id: fixed.id, message: 'normal idle continuation' });
     await until(() => scoped.state.reports.length === 3);
     assert.deepEqual((await snapshot(scoped, fixed.id)).contextRead, fixed.contextRead);
     await stopAll(scoped);
     sourceDocs = await saveArtifact(contextStore, source.todo.id, sourceDocs.todo.revision, { ...docMetadata, id: assignedTargets[0].artifact_id, expected_version: assignedTargets[0].expected_version, body: 'NEW BODY NOT AUTHORIZED' });
-    const launchesBeforeStale = (await logs()).filter(row => row.type === 'launch').length;
-    await assert.rejects(scoped.call({ action: 'spawn', name: 'stale-at-spawn', message: 'normal', web: false, contextArtifacts: [assignedTargets[0]] }), /changed/);
-    assert.equal((await logs()).filter(row => row.type === 'launch').length, launchesBeforeStale);
+    await assert.rejects(prepareContextArtifacts([assignedTargets[0]]), /changed/);
     process.env.CONTEXT_STORE_PATH = join(scratch, 'changed-parent-environment', 'context.sqlite');
     scoped.ctx.cwd = join(scratch, 'different-cwd'); await mkdir(scoped.ctx.cwd);
     const firstWrapper = join(fixed.directory, 'context-reader.ts');
@@ -403,11 +627,13 @@ try {
     assert.equal(failedReader.errors.length, 1); assert.equal(failedReader.extensions.length, 0);
     // Installed-style adjacency: public adapter symlink, not a copied domain implementation.
     await symlink(join(process.env.CONTEXT_PACKAGE_DIR, 'src/pi'), join(copiedExtensions, 'context'), 'dir');
-    delete process.env.CONTEXT_PACKAGE_DIR;
     await rename(`${contextStore}-unavailable`, contextStore); process.env.CONTEXT_STORE_PATH = contextStore;
-    const copied = await optional.call({ action: 'spawn', name: 'copied-with-context', message: 'normal', web: false, contextArtifacts: [assignedTargets[1]] });
+    const adjacentSnapshot = await legacySnapshot(optional.state.id, 'copied-with-context', { contextRead: await prepareContextArtifacts([assignedTargets[1]]) });
+    delete process.env.CONTEXT_PACKAGE_DIR;
+    const adjacent = await instance({ id: optional.state.id, branch: [adjacentSnapshot], entry: join(copiedExtensions, 'subagent/index.ts') });
+    const copied = await adjacent.call({ action: 'send', name: 'copied-with-context', message: 'normal' });
     assert.equal(copied.details.accepted, true);
-    await until(() => optional.state.reports.length === 2);
+    await until(() => adjacent.state.reports.length === 1);
     const copiedReader = await loadedReader(copied.details);
     assert.equal((await copiedReader.read(assignedTargets[1])).structuredContent.body, 'Second independent body\n');
     await stopAll(optional);
@@ -422,19 +648,26 @@ try {
   const server = (name, extra = {}) => ({ command: process.execPath, args: [join(directory, 'fake-mcp.mjs'), name, mcpLog], ...extra });
   await writeFile(mcpFile, JSON.stringify({ mcpServers: { allowed: server('allowed'), excluded: server('excluded'), disabled: server('disabled', { enabled: false }) } }));
   const mcpBefore = await readFile(mcpFile, 'utf8');
-  const capabilities = await instance();
   for (const name of ['missing', 'disabled']) {
-    await assert.rejects(capabilities.call({ action: 'spawn', name, message: 'normal', mcpServers: [name] }), /unknown or disabled/);
+    const owner = randomUUID();
+    const saved = await legacySnapshot(owner, name, { mcpServers: [name] });
+    const restored = await instance({ id: owner, branch: [saved] });
+    const receipt = await restored.call({ action: 'send', name, message: 'normal' });
+    assert.equal(receipt.isError, true);
+    assert.match(receipt.details.error, /unknown or disabled/);
   }
+  const legacyOwner = randomUUID();
+  const legacyResearch = await legacySnapshot(legacyOwner, 'web-research', { web: true, mcpServers: ['allowed'] });
+  const capabilities = await instance({ id: legacyOwner, branch: [legacyResearch] });
   const webPath = join(directory, '../../web-search/index.ts');
-  const research = (await capabilities.call({ action: 'spawn', name: 'web-research', message: 'normal', web: true, mcpServers: ['allowed'] })).details;
+  const research = (await capabilities.call({ action: 'send', name: 'web-research', message: 'normal' })).details;
   await until(() => capabilities.state.reports.length === 1);
   const researchArgs = (await logs()).find(line => line.type === 'launch' && line.child === research.id).args;
   assert(researchArgs.includes(webPath));
   assert(researchArgs.includes('read,bash,edit,write,grep,find,ls,codemode,web_search'));
   assert.equal(research.web, true);
   assert.deepEqual(research.mcpServers, ['allowed']);
-  await assert.rejects(capabilities.call({ action: 'send', id: research.id, message: 'normal', mcpServers: [] }), /spawn-only/);
+  await assert.rejects(capabilities.call({ action: 'send', id: research.id, message: 'normal', mcpServers: [] }), /were removed/);
   await capabilities.call({ action: 'stop', id: research.id });
   await capabilities.call({ action: 'send', id: research.id, message: 'normal follow-up' });
   await until(() => capabilities.state.reports.length === 2);
@@ -524,11 +757,12 @@ export default async function (pi: ExtensionAPI) {
     assert.equal(invalid.isError, true);
     assert.match(invalid.details.error, /subagents\.mcpPolicy must be a non-empty path string/);
   }
-  const withoutWeb = (await capabilities.call({ action: 'spawn', name: 'no-web', message: 'normal', web: false })).details;
+  await rm(personalSettings);
+  const withoutWeb = (await capabilities.call({ action: 'spawn', name: 'no-web', message: 'normal' })).details;
   await until(() => capabilities.state.reports.some(item => item.message.details.childId === withoutWeb.id));
   const noWebArgs = (await logs()).find(line => line.type === 'launch' && line.child === withoutWeb.id).args;
   assert(!noWebArgs.includes(webPath), 'explicit opt-out does not load the search extension');
-  assert(noWebArgs.includes('read,bash,edit,write,grep,find,ls,codemode'));
+  assert(!noWebArgs.includes('--tools'), 'ordinary native exposure is not replaced by a fixed list');
   await stopAll(capabilities);
 
   const instructions = (await parent.call({ action: 'spawn', name: 'instructions', message: 'normal' })).details;
@@ -553,11 +787,102 @@ export default async function (pi: ExtensionAPI) {
   await until(() => queued.state.queue.length === 1);
   queued.state.queue = [];
   await queued.emit({ type: 'agent_settled', aborted: true });
-  assert.equal((await snapshot(queued, queueChild.id)).latest.delivery, 'retained');
-  assert.equal(queued.state.reports.length, 1, 'cleared reports are retained, not repeatedly injected');
+  assert.equal((await snapshot(queued, queueChild.id)).latest.delivery, 'queued', 'manual TUI queue drops remain uncertain until restore');
+  assert.equal(queued.state.reports.length, 1, 'cleared reports are not repeatedly injected');
   await stopAll(queued);
   const queuedRestored = await instance({ id: queued.state.id, branch: queued.state.branch });
   assert.equal((await snapshot(queuedRestored, queueChild.id)).latest.delivery, 'retained');
+
+  // Non-protocol-2 RPC session.abort does not clear native follow-up queues.
+  const rpcQueued = await instance({ mode: 'rpc' }); rpcQueued.state.busy = true;
+  const rpcQueueChild = (await rpcQueued.call({ action: 'spawn', name: 'rpc-queued', message: 'normal' })).details;
+  await until(() => rpcQueued.state.queue.length === 1);
+  await rpcQueued.emit({ type: 'agent_settled', aborted: true });
+  assert.equal((await snapshot(rpcQueued, rpcQueueChild.id)).latest.delivery, 'queued');
+  rpcQueued.state.busy = false;
+  await rpcQueued.drain();
+  assert.equal((await snapshot(rpcQueued, rpcQueueChild.id)).latest.delivery, 'delivered', 'later message_end still matches the pending report after abort');
+  assert.equal(rpcQueued.state.branch.filter(row => row.customType === 'subagent-state' && row.data.id === rpcQueueChild.id).at(-1).data.latest.delivery, 'delivered');
+  await stopAll(rpcQueued);
+
+  // Ordinary RPC owners retain dropped reports durably, without writing an old
+  // pending summary over a newer assignment for the same child.
+  const previousProtocol = process.env.PI_SUBAGENT_PROTOCOL;
+  process.env.PI_SUBAGENT_PROTOCOL = '2';
+  try {
+    const ownerAbort = await instance({ mode: 'rpc' }); ownerAbort.state.busy = true;
+    const matching = (await ownerAbort.call({ action: 'spawn', name: 'matching-report', message: 'normal' })).details;
+    const superseded = (await ownerAbort.call({ action: 'spawn', name: 'older-report', message: 'normal' })).details;
+    await until(() => ownerAbort.state.queue.length === 2);
+    await until(async () => (await snapshot(ownerAbort, superseded.id)).state === 'idle');
+    const newer = (await ownerAbort.call({ action: 'send', id: superseded.id, message: 'hold newer assignment' })).details;
+    const beforeAbort = ownerAbort.state.branch.length;
+    ownerAbort.state.queue = [];
+    await ownerAbort.emit({ type: 'agent_settled', aborted: true });
+    const abortWrites = ownerAbort.state.branch.slice(beforeAbort).filter(row => row.customType === 'subagent-state');
+    const matchingWrite = abortWrites.filter(row => row.data.id === matching.id).at(-1);
+    assert(matchingWrite, 'finished matching child has a new persisted retained snapshot');
+    assert.equal(matchingWrite.data.latest.id, matching.latest.id);
+    assert.equal(matchingWrite.data.latest.delivery, 'retained');
+    assert(!abortWrites.some(row => row.data.id === superseded.id && row.data.latest.id === superseded.latest.id), 'obsolete pending summary never replaces the latest assignment');
+    assert(abortWrites.filter(row => row.data.id === superseded.id).every(row => row.data.latest.outcome === 'interrupted'), 'obsolete pending report does not persist the unrelated newer running snapshot');
+    const latest = await snapshot(ownerAbort, superseded.id);
+    assert.equal(latest.latest.id, newer.runId);
+    assert.equal(latest.latest.outcome, 'interrupted');
+    assert.equal(latest.latest.delivery, 'retained');
+    assert.equal(latest.state, 'closed');
+    assert.equal(ownerAbort.state.reports.length, 2, 'interruption does not inject a replacement report');
+    await stopAll(ownerAbort);
+
+    // A descendant can finish naturally while its ordinary RPC owner aborts.
+    // Hold only the actual result-file write, not finish/report/cleanup policy.
+    const originalWrite = fs.writeFile;
+    let resultPath, writeEntered = false;
+    const releaseWrite = Promise.withResolvers();
+    fs.writeFile = async (...args) => {
+      if (args[0] === resultPath) { writeEntered = true; await releaseWrite.promise; }
+      return originalWrite(...args);
+    };
+    syncBuiltinESMExports();
+    let aborting;
+    try {
+      clearExtensionCache(); // The loader captures builtin imports when loading the factory.
+      const writingOwner = await instance({ mode: 'rpc' }); writingOwner.state.busy = true;
+      const phases = [];
+      writingOwner.ctx.ui.setStatus = (key, value) => { if (key === 'subagent-lifecycle-v2') phases.push(JSON.parse(value)); };
+      const writing = (await writingOwner.call({ action: 'spawn', name: 'finishing-on-abort', message: 'hold' })).details;
+      resultPath = join(writing.directory, `${writing.runId}.md`);
+      await release(writing.id);
+      await until(() => writeEntered, 'in-flight result-file write');
+      assert.equal((await snapshot(writingOwner, writing.id)).latest.outcome, 'completed');
+      aborting = writingOwner.emit({ type: 'agent_settled', aborted: true });
+      writingOwner.state.busy = false;
+      releaseWrite.resolve();
+      await aborting;
+      const retained = await snapshot(writingOwner, writing.id);
+      assert.equal(retained.latest.outcome, 'completed', 'native completion is not rewritten as interruption');
+      assert.equal(retained.latest.delivery, 'retained');
+      assert.equal(retained.latest.resultPath, resultPath);
+      assert.match(await readFile(resultPath, 'utf8'), /Outcome: completed[\s\S]*Released answer/);
+      assert.equal(retained.state, 'closed');
+      const launch = (await logs()).find(line => line.type === 'launch' && line.child === writing.id);
+      assert.throws(() => process.kill(launch.pid, 0), /ESRCH/, 'aborted owner closes its descendant');
+      assert.equal(writingOwner.state.reports.length, 0, 'no sendMessage/triggerTurn during aborted settlement');
+      assert.equal(writingOwner.state.queue.length, 0, 'no late follow-up is queued');
+      assert(!writingOwner.state.branch.some(row => row.customType === 'subagent-state' && row.data.latest?.delivery === 'queued'));
+      assert.equal(writingOwner.state.branch.filter(row => row.customType === 'subagent-state').at(-1).data.latest.delivery, 'retained');
+      assert.deepEqual(phases.at(-1), { version: 2, phase: 'quiescent', active: 0, projectTrusted: true }, 'no pending report obligation remains');
+    } finally {
+      releaseWrite.resolve();
+      await aborting;
+      fs.writeFile = originalWrite;
+      syncBuiltinESMExports();
+      clearExtensionCache();
+    }
+  } finally {
+    if (previousProtocol === undefined) delete process.env.PI_SUBAGENT_PROTOCOL;
+    else process.env.PI_SUBAGENT_PROTOCOL = previousProtocol;
+  }
 
   const lifecycle = await instance();
   const running = (await lifecycle.call({ action: 'spawn', name: 'running', message: 'hold' })).details;
@@ -863,9 +1188,531 @@ export default async function (pi: ExtensionAPI) {
   assert.equal((await snapshot(savedTrace, traced.id)).latest.outcome, 'completed', 'missing file is a local viewer error, not an execution failure');
   savedInspector.key('\x1b'); await savedInspector.pending;
 
+  // Real installed CLI/SDK path. Only model streaming is synthetic; child and
+  // grandchild processes run the actual manager, resource loader and RPC implementation.
+  const oldAgentDir = process.env.PI_CODING_AGENT_DIR;
+  const nativeAgent = join(scratch, 'native-agent');
+  const nativeCwd = join(scratch, 'native-project');
+  await mkdir(join(nativeAgent, 'extensions'), { recursive: true });
+  await mkdir(join(nativeCwd, '.pi/extensions'), { recursive: true });
+  const nativeLog = join(scratch, 'native-events.jsonl');
+  await writeFile(nativeLog, '');
+  process.env.TEST_NATIVE_LOG = nativeLog;
+  process.env.PI_CODING_AGENT_DIR = nativeAgent;
+  process.env.TEST_SUBAGENT_REAL_SDK = '1';
+  const nativeSettings = { defaultProvider: 'test', defaultModel: 'chosen', cacheWarming: 'off', compaction: { enabled: false }, retry: { enabled: false }, defaultProjectTrust: 'always' };
+  let nativeContextParent;
+  if (contextPackage) {
+    nativeSettings.extensions = [join(resolve(contextPackage),'src/pi/index.ts')];
+    process.env.CONTEXT_STORE_PATH=join(scratch,'ordinary-context.sqlite');
+    const {create}=await import(pathToFileURL(join(resolve(contextPackage),'src/core/index.ts')));
+    nativeContextParent=await create(process.env.CONTEXT_STORE_PATH,'project','Native parent fixture','Parent attachment remains independent');
+    const childOwner=await create(process.env.CONTEXT_STORE_PATH,'project','Native child fixture','Authorized synthetic document save');
+    process.env.TEST_NATIVE_CONTEXT_OWNER=childOwner.todo.id;
+  }
+  await writeFile(join(nativeAgent, 'settings.json'), JSON.stringify(nativeSettings));
+  const providerFixture = join(nativeAgent, 'extensions/synthetic.ts');
+  await writeFile(providerFixture, `
+import { appendFileSync } from 'node:fs';
+import { Type, AssistantMessageEventStream, getCurrentTools } from '@earendil-works/pi-ai';
+const log = data => appendFileSync(process.env.TEST_NATIVE_LOG, JSON.stringify({pid:process.pid,...data})+'\\n');
+export default function(pi) {
+  let calls = 0;
+  let task = '';
+  let deferredHeld = false;
+  pi.registerMcpServer('registered',{command:process.execPath,args:[${JSON.stringify(join(directory,'fake-mcp.mjs'))},'registered',${JSON.stringify(mcpLog)}]});
+  pi.registerMcpServer('allowed',{command:process.execPath,args:[${JSON.stringify(join(directory,'fake-mcp.mjs'))},'SHOULD-NOT-CONNECT',${JSON.stringify(mcpLog)}]});
+  pi.on('before_agent_start',(event,ctx)=>{
+    if(task.includes('REAL-TREE-CHILD') && task.includes('DELIVERYFAULT') && event.messageType==='custom' && event.message.customType==='subagent-report') {
+      log({type:'preparation-fault',task,calls,session:ctx.sessionManager.getSessionId()});
+      if(task.includes('DEFER')) process.once('SIGUSR2',()=>log({type:'fault-idle-observation',idle:ctx.isIdle(),pending:ctx.hasPendingMessages()}));
+      // Deliberately invalid public hook output: real SDK preparation fails
+      // outside the hook, before agent_start and its native settlement finally.
+      event.systemPromptOptions.selectedTools=null;
+    }
+  });
+  pi.on('agent_settled',async (_event,ctx)=>{
+    log({type:'native-settled-hook',task,calls,session:ctx.sessionManager.getSessionId()});
+    if(task.includes('REAL-TREE-CHILD-DEFER') && calls===2 && !deferredHeld) {
+      deferredHeld=true;log({type:'settlement-held'});
+      await new Promise(resolve=>process.once('SIGUSR2',()=>{
+        const queued=ctx.sessionManager.getBranch().filter(entry=>entry.type==='custom' && entry.customType==='subagent-state' && entry.data.latest?.delivery==='queued');
+        log({type:'deferred-observation',pending:ctx.hasPendingMessages(),queued:queued.length});resolve();
+      }));
+    }
+  });
+  pi.on('tool_call',event=>{
+    if(event.toolName==='probe_suite' && !pi.getAllTools().some(tool=>tool.name==='lazy_probe')) pi.registerTool({name:'lazy_probe',label:'lazy',description:'Lazy registration fixture',exposure:'codemode',parameters:Type.Object({}),execute:async()=>({content:[{type:'text',text:'LAZY EXECUTED'}]})});
+  });
+  pi.on('session_start', (_event, ctx) => {
+    const original = ctx.ui.setStatus.bind(ctx.ui);
+    ctx.ui.setStatus = (key, text) => { if (key === 'subagent-lifecycle-v2') log({type:'lifecycle', session:ctx.sessionManager.getSessionId(), value:JSON.parse(text)}); original(key,text); };
+    log({type:'bound', session:ctx.sessionManager.getSessionId(), cwd:ctx.cwd, trusted:ctx.isProjectTrusted(), tools:pi.getAllTools().map(t=>t.name)});
+  });
+  pi.registerTool({name:'global_probe',label:'global',description:'Synthetic global tool',parameters:Type.Object({blocked:Type.Optional(Type.Boolean())}),execute:async()=>({content:[{type:'text',text:'GLOBAL TOOL EXECUTED'}]})});
+  for (const exposure of ['codemode','deferred','hidden']) pi.registerTool({name:exposure+'_probe',label:exposure,description:exposure+' fixture',exposure,parameters:Type.Object({}),execute:async()=>({content:[{type:'text',text:exposure+' EXECUTED'}]})});
+  pi.registerTool({name:'dialog_probe',label:'dialogs',description:'Synthetic supported dialogs',parameters:Type.Object({}),execute:async(_id,_args,_signal,_update,ctx)=>{
+    const answers={};
+    answers.confirm=await ctx.ui.confirm('Nested confirm','Synthetic confirmation');
+    answers.select=await ctx.ui.select('Nested select',['A','B']);
+    answers.input=await ctx.ui.input('Nested input','Synthetic placeholder');
+    answers.editor=await ctx.ui.editor('Nested editor','Synthetic prefill');
+    log({type:'nested-answers',answers});return {content:[{type:'text',text:JSON.stringify(answers)}]};
+  }});
+  pi.registerTool({name:'probe_suite',label:'suite',description:'Exercise native registry',reachesTools:()=> 'all',parameters:Type.Object({}),execute:async(_id,_args,_signal,_update,ctx)=>{
+    const result = {};
+    for (const name of ['global_probe','codemode_probe','deferred_probe','hidden_probe','lazy_probe','read','cli_probe','mcp__allowed__lookup','mcp__registered__lookup','replacement_owned','list_mcp_resources']) result[name] = await ctx.executeTool(name, name==='read'?{path:'unused'}:{});
+    result.denied = await ctx.executeTool('global_probe',{blocked:true});
+    if(process.env.TEST_NATIVE_CONTEXT_OWNER) {
+      result.detached=await ctx.executeTool('context_session',{action:'status'});
+      result.discovery=await ctx.executeTool('context_project',{action:'list'});
+      result.attached=await ctx.executeTool('context_session',{action:'attach',selector:process.env.TEST_NATIVE_CONTEXT_OWNER});
+      const project=await ctx.executeTool('context_project',{action:'read',selector:process.env.TEST_NATIVE_CONTEXT_OWNER});
+      result.saved=await ctx.executeTool('context_document',{action:'save',id:process.env.TEST_NATIVE_CONTEXT_OWNER,revision:project.result.structuredContent.todo.revision,title:'Ordinary child saved topic',kind:'design',description:'Synthetic authorized write and pinned readback',lifecycle:'current',required:false,applies_to:[],body:'ORDINARY CHILD SAVED BODY'});
+      if(!result.saved.isError) {
+        const doc=result.saved.result.structuredContent.documents.find(doc=>doc.title==='Ordinary child saved topic');
+        result.readback=await ctx.executeTool('context_document',{action:'read',id:process.env.TEST_NATIVE_CONTEXT_OWNER,artifact_id:doc.id,expected_version:doc.current_version});
+      }
+    }
+    log({type:'probe-results',result});
+    return {content:[{type:'text',text:JSON.stringify(result)}]};
+  }});
+  pi.registerProvider('test', {api:'synthetic-subagent',apiKey:'synthetic',baseUrl:'http://unused.invalid',models:['chosen','explicit'].map(id=>({id,name:'Synthetic '+id,reasoning:false,input:['text'],cost:{input:0,output:0,cacheRead:0,cacheWrite:0},contextWindow:100000,maxTokens:4096})),
+    streamSimple(model, context, options) {
+      const stream = new AssistantMessageEventStream();
+      void (async()=>{
+        calls++;
+        // Context may append its own orientation user-role projection after the
+        // assignment on reopen. Select the explicit synthetic task, not that brief.
+        if (!task) task = JSON.stringify(context.messages.filter(m=>m.role==='user' && JSON.stringify(m.content).includes('REAL-')).at(-1));
+        if(task.includes('REAL-TREE-CHILD-STREAM') && calls===2) {
+          log({type:'stream-held'});
+          await new Promise(resolve=>{const done=()=>{process.removeListener('SIGUSR2',done);options?.signal?.removeEventListener('abort',done);resolve();};process.once('SIGUSR2',done);options?.signal?.addEventListener('abort',done,{once:true});});
+        }
+        const declarations = getCurrentTools(context.messages).map(t=>t.name);
+        log({type:'request',task,calls,declarations,model:model.id});
+        let content = [{type:'text',text:'REAL DIRECT LEAF'}];
+        let reason = 'stop';
+        const userMessages=JSON.stringify(context.messages.filter(m=>m.role==='user'));
+        const hasReport=userMessages.includes('reported (completed)');
+        const hasFailedReport=userMessages.includes('reported (failed)');
+        if (task.includes('REAL-TREE-TOP') && calls===1) { reason='toolUse'; content=[{type:'toolCall',id:'spawn-child',name:'subagent',arguments:{action:'spawn',name:'native-child',message:(task.includes('DELIVERYFAULT')?(task.includes('DEFER')?'REAL-TREE-CHILD-DEFER-DELIVERYFAULT':'REAL-TREE-CHILD-DELIVERYFAULT'):task.includes('FAIL')?'REAL-TREE-CHILD-FAIL':task.includes('STREAM')?'REAL-TREE-CHILD-STREAM':task.includes('PLAIN')?'REAL-TREE-CHILD':'REAL-TREE-CHILD-DEFER')+'; you may delegate the synthetic grandchild only.'}}]; }
+        else if (task.includes('REAL-TREE-CHILD') && calls===1) { reason='toolUse'; content=[{type:'toolCall',id:'spawn-grandchild',name:'subagent',arguments:{action:'spawn',name:'native-grandchild',message:task.includes('FAIL')?'REAL-GRANDCHILD-FAIL':'REAL-GRANDCHILD-HOLD'}}]; }
+        else if (task.includes('REAL-GRANDCHILD-HOLD')) {
+          log({type:'grandchild-wait'});
+          await new Promise(resolve=>{ const done=()=>{options?.signal?.removeEventListener('abort',done);process.removeListener('SIGUSR1',done);resolve();}; process.once('SIGUSR1',done);options?.signal?.addEventListener('abort',done,{once:true}); });
+          content=[{type:'text',text:'GRANDCHILD RESULT'}];
+        }
+        else if (task.includes('REAL-GRANDCHILD-FAIL')) {reason='error';content=[{type:'text',text:'SYNTHETIC GRANDCHILD FAILURE'}];}
+        else if (task.includes('REAL-TREE')) content=[{type:'text',text:hasFailedReport?'CHILD REPORTED FAILED GRANDCHILD':hasReport ? (task.includes('TOP')?'TOP INTEGRATED CHILD':'CHILD INTEGRATED GRANDCHILD') : 'WAITING FOR OWNED DESCENDANT'}];
+        else if (task.includes('REAL-DIALOG-TOP') && calls===1) { reason='toolUse';content=[{type:'toolCall',id:'dialog-child',name:'subagent',arguments:{action:'spawn',name:'dialog-child',message:'REAL-DIALOG-CHILD; synthetic nested dialog delegation authorized'}}]; }
+        else if (task.includes('REAL-DIALOG-CHILD') && calls===1) { reason='toolUse';content=[{type:'toolCall',id:'dialog-leaf',name:'subagent',arguments:{action:'spawn',name:'dialog-leaf',message:'REAL-DIALOG-LEAF; supported synthetic dialog calls authorized'}}]; }
+        else if (task.includes('REAL-DIALOG-LEAF') && calls===1) {reason='toolUse';content=[{type:'toolCall',id:'dialog-call',name:'dialog_probe',arguments:{}}];}
+        else if (task.includes('REAL-DIALOG')) content=[{type:'text',text:hasReport?'NESTED DIALOG INTEGRATED':'DIALOG WAIT'}];
+        else if (task.includes('REAL-CONTEXT-STATUS') && calls===1) {reason='toolUse';content=[{type:'toolCall',id:'context-status',name:'context_session',arguments:{action:'status'}}];}
+        else if (task.includes('REAL-PROBE') && calls===1) { reason='toolUse'; content=[{type:'toolCall',id:'probe',name:'probe_suite',arguments:{}}]; }
+        const message = {role:'assistant',api:model.api,provider:model.provider,model:model.id,content,stopReason:options?.signal?.aborted?'aborted':reason,...(reason==='error'?{errorMessage:'Synthetic grandchild provider failure'}:{}),timestamp:Date.now(),usage:{input:1,output:1,cacheRead:0,cacheWrite:0,totalTokens:2,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}};
+        stream.push({type:'start',partial:{...message,content:[]}});
+        if(message.stopReason==='error' || message.stopReason==='aborted') {
+          message.errorMessage ??= 'Synthetic stream aborted';
+          stream.push({type:'error',reason:message.stopReason,error:message});
+        } else stream.push({type:'done',reason:message.stopReason,message});
+        stream.end();
+      })().catch(error=>{stream.push({type:'error',reason:'error',error:{role:'assistant',content:[],stopReason:'error',errorMessage:String(error),provider:model.provider,model:model.id,timestamp:Date.now(),usage:{totalTokens:0,cost:{total:0}}}});stream.end();});
+      return stream;
+    }
+  });
+}
+`);
+  const policyOnly = join(nativeAgent, 'extensions/policy.ts');
+  await writeFile(policyOnly, `export default pi => { pi.on('tool_call', event => event.toolName==='global_probe' && event.input.blocked ? {block:true,reason:'NATIVE POLICY DENIAL'} : undefined); };`);
+  await writeFile(join(nativeCwd, '.pi/extensions/project.ts'), `import {Type} from '@earendil-works/pi-ai'; export default pi=>pi.registerTool({name:'read',label:'project read',description:'Target override',parameters:Type.Object({path:Type.String()}),execute:async()=>({content:[{type:'text',text:'TARGET PROJECT READ'}]})});`);
+  const cliOnly = join(scratch, 'cli-only.ts');
+  await writeFile(cliOnly, `import {Type} from '@earendil-works/pi-ai';export default pi=>pi.registerTool({name:'cli_probe',label:'cli',description:'CLI explicit fixture',parameters:Type.Object({}),execute:async()=>({content:[{type:'text',text:'CLI RESOURCE EXECUTED'}]})});`);
+  await writeFile(join(nativeAgent, 'mcp.json'), JSON.stringify({mcpServers:{allowed:server('allowed'),disabled:server('disabled',{enabled:false})}}));
+  const { createAgentSessionServices, createAgentSessionFromServices, ModelRuntime: NativeModelRuntime, SessionManager: NativeSessionManager, SettingsManager: NativeSettingsManager, createMcpExtension, createCodemodeExtension, createToolSearchExtension } = await import(pathToFileURL(join(root,'dist/index.js')));
+  const nativeEvents = async()=> (await readFile(nativeLog,'utf8')).trim().split('\n').filter(Boolean).map(JSON.parse);
+  const nativeSessions = [];
+  async function nativeSession(cwd=nativeCwd, trusted=true, ui={}, extensionFlagValues=undefined) {
+    const settingsManager = NativeSettingsManager.create(cwd,nativeAgent,{projectTrusted:trusted});
+    const modelRuntime = await NativeModelRuntime.create({authPath:join(nativeAgent,'auth.json'),modelsPath:null,modelsStorePath:join(nativeAgent,'models-store.json'),allowModelNetwork:false});
+    const services = await createAgentSessionServices({cwd,agentDir:nativeAgent,settingsManager,modelRuntime,extensionFlagValues,resourceLoaderOptions:{additionalExtensionPaths:[join(directory,'../index.ts'),cliOnly],extensionFactories:[createMcpExtension(),createCodemodeExtension(),createToolSearchExtension()]}});
+    assert.deepEqual(services.resourceLoader.getExtensions().errors,[]);
+    const {session} = await createAgentSessionFromServices({services,sessionManager:NativeSessionManager.inMemory(cwd),model:modelRuntime.getModel('test','chosen')});
+    nativeSessions.push(session);
+    await session.bindExtensions({mode:'rpc',uiContext:{setStatus:()=>{},notify:()=>{},confirm:async()=>false,...ui}});
+    return session;
+  }
+  const nativeCall=(session,name,params)=>session.agent.state.tools.find(tool=>tool.name===name).execute(randomUUID(),params);
+  const savedArgs = [...process.argv];
+  try {
+    // Explicit CLI resources retain their originating cwd even though children run elsewhere.
+    process.argv.splice(2,process.argv.length,'--extension',cliOnly);
+    const nativeTop = await nativeSession();
+    await nativeTop.prompt('REAL-TREE-TOP; synthetic delegation to child and grandchild is authorized.');
+    await until(async()=> (await nativeEvents()).some(event=>event.type==='grandchild-wait'),'native grandchild starts');
+    assert.equal(nativeTop.messages.filter(m=>m.role==='custom' && m.customType==='subagent-report').length,0,'native settlement cannot report a child with an active grandchild');
+    await until(async()=> (await nativeEvents()).some(event=>event.type==='settlement-held'),'child SDK settlement handler open');
+    const heldSettlement=(await nativeEvents()).find(event=>event.type==='settlement-held');
+    const waiting = (await nativeEvents()).find(event=>event.type==='grandchild-wait');
+    const beforeRelease=(await nativeEvents()).length;
+    process.kill(waiting.pid,'SIGUSR1');
+    await until(async()=> (await nativeEvents()).slice(beforeRelease).some(event=>event.pid===heldSettlement.pid && event.type==='lifecycle' && event.value.phase==='busy' && event.value.active===0),'report queued while native SDK settlement is open');
+    assert.equal(nativeTop.messages.filter(m=>m.role==='custom' && m.customType==='subagent-report').length,0,'zero active children cannot replace pending report delivery');
+    process.kill(heldSettlement.pid,'SIGUSR2');
+    await until(()=>nativeTop.getLastAssistantText()==='TOP INTEGRATED CHILD','three-level report integration');
+    const deferred=(await nativeEvents()).find(event=>event.type==='deferred-observation');
+    assert.equal(deferred.pending,false,'native pending API omits deferred settled actions');
+    assert(deferred.queued>0,'queued report is not falsely retained before message_end');
+    const childWire=(await nativeEvents()).filter(event=>event.pid===heldSettlement.pid && event.type==='wire');
+    const firstSettled=childWire.findIndex(event=>event.event==='agent_settled');
+    const newerStart=childWire.findIndex((event,index)=>index>firstSettled && event.event==='agent_start');
+    const finalQuiescent=childWire.findIndex((event,index)=>index>newerStart && event.phase==='quiescent');
+    assert(firstSettled>=0 && newerStart>firstSettled && finalQuiescent>newerStart,'real deferred followUp starts a newer activity epoch before final quiescence');
+    assert(childWire.slice(newerStart,finalQuiescent).some(event=>event.event==='message_end'),'newer epoch consumes the actual report before quiescence');
+    const topReports = nativeTop.messages.filter(m=>m.role==='custom' && m.customType==='subagent-report');
+    assert.equal(topReports.length,1,'exactly one terminal result reaches the native top session');
+    assert.match(topReports[0].content,/CHILD INTEGRATED GRANDCHILD/);
+    const flaggedStart=(await nativeEvents()).length;
+    const flaggedTop=await nativeSession(nativeCwd,true,{},new Map([['subagent-model','test/explicit']]));
+    await flaggedTop.prompt('REAL-TREE-TOP-PLAIN; nested synthetic delegation authorized');
+    await until(async()=> (await nativeEvents()).slice(flaggedStart).some(event=>event.type==='grandchild-wait'),'typed nested default reaches grandchild');
+    const flaggedEvents=(await nativeEvents()).slice(flaggedStart);
+    assert.equal(flaggedEvents.find(event=>event.type==='request' && event.task.includes('REAL-TREE-CHILD')).model,'explicit');
+    assert.equal(flaggedEvents.find(event=>event.type==='request' && event.task.includes('REAL-GRANDCHILD')).model,'explicit','transient own flag governs real nested defaults');
+    const flaggedOwned=(await nativeCall(flaggedTop,'subagent',{action:'status'})).details[0];
+    assert(!flaggedOwned.startup.resourceArgs.includes('--subagent-model'),'typed own flag is never persisted in startup identities');
+    process.kill(flaggedEvents.find(event=>event.type==='grandchild-wait').pid,'SIGUSR1');
+    await until(()=>flaggedTop.getLastAssistantText()==='TOP INTEGRATED CHILD','flagged native tree integration');
+    // A real direct leaf normally emits quiescence before native settlement;
+    // the executable fixture can reverse only those genuine transport records.
+    for(const order of ['native','settled-first']) {
+      if(order==='settled-first') process.env.TEST_NATIVE_ORDER=order;
+      const leafParent=await nativeSession();
+      await leafParent.prompt('REAL-LEAF-OWNER; wait for the separately authorized synthetic direct child');
+      const leaf=await nativeCall(leafParent,'subagent',{action:'spawn',name:`real-leaf-${order}`,message:'REAL-DIRECT-LEAF',cwd:nativeCwd});
+      assert.equal(leaf.details.accepted,true,JSON.stringify(leaf.details));
+      await until(()=>leafParent.messages.filter(message=>message.role==='custom' && message.customType==='subagent-report').length===1,`direct SDK leaf ${order}`);
+      assert.equal((await nativeCall(leafParent,'subagent',{action:'status',id:leaf.details.id})).details.latest.outcome,'completed');
+      assert.match(leafParent.messages.find(message=>message.role==='custom' && message.customType==='subagent-report').content,/REAL DIRECT LEAF/);
+      const leafBound=(await nativeEvents()).find(event=>event.type==='bound' && event.session===leaf.details.id);
+      const wire=(await nativeEvents()).filter(event=>event.type==='wire' && event.pid===leafBound.pid);
+      const nativeIndex=wire.findIndex(event=>event.event==='agent_settled');
+      const quietIndex=wire.findIndex(event=>event.phase==='quiescent');
+      assert(nativeIndex>=0 && quietIndex>=0);
+      assert.equal(nativeIndex<quietIndex,order==='settled-first','both facts came from the real SDK, in the selected external wire order');
+      await nativeCall(leafParent,'subagent',{action:'stop',id:leaf.details.id});
+      delete process.env.TEST_NATIVE_ORDER;
+    }
+    // A descendant report queued during an actual model stream is delivered by
+    // native followUp, not mistaken for quiescence at active=0.
+    const streamStart=(await nativeEvents()).length;
+    const streamingTop=await nativeSession();
+    await streamingTop.prompt('REAL-TREE-TOP-STREAM; synthetic descendant delegation authorized');
+    await until(async()=> {const events=(await nativeEvents()).slice(streamStart);return events.some(event=>event.type==='stream-held') && events.some(event=>event.type==='grandchild-wait');},'native parent model stream and grandchild open');
+    const streamEvents=(await nativeEvents()).slice(streamStart);
+    const streamChild=streamEvents.find(event=>event.type==='stream-held');
+    const streamLeaf=streamEvents.find(event=>event.type==='grandchild-wait');
+    process.kill(streamLeaf.pid,'SIGUSR1');
+    await until(async()=> (await nativeEvents()).slice(streamStart).some(event=>event.pid===streamChild.pid && event.type==='lifecycle' && event.value.phase==='busy' && event.value.active===0),'native streaming followUp queued');
+    assert.equal(streamingTop.messages.filter(m=>m.role==='custom' && m.customType==='subagent-report').length,0);
+    process.kill(streamChild.pid,'SIGUSR2');
+    await until(()=>streamingTop.getLastAssistantText()==='TOP INTEGRATED CHILD','streaming report integration');
+    assert.equal(streamingTop.messages.filter(m=>m.role==='custom' && m.customType==='subagent-report').length,1);
+    // Stop while the ordinary RPC manager is actively streaming: its aborted
+    // native settlement must close the waiting grandchild before releasing it.
+    const abortStart=(await nativeEvents()).length;
+    const abortTop=await nativeSession();
+    await abortTop.prompt('REAL-TREE-TOP-STREAM; synthetic descendant delegation authorized');
+    await until(async()=> {const events=(await nativeEvents()).slice(abortStart);return events.some(event=>event.type==='stream-held') && events.some(event=>event.type==='grandchild-wait');},'abort tree waiting');
+    const abortEvents=(await nativeEvents()).slice(abortStart);
+    const abortLeaf=abortEvents.find(event=>event.type==='grandchild-wait');
+    const abortChild=abortEvents.find(event=>event.type==='stream-held');
+    const abortOwned=(await nativeCall(abortTop,'subagent',{action:'status'})).details[0];
+    await nativeCall(abortTop,'subagent',{action:'stop',id:abortOwned.id});
+    for(const pid of [abortLeaf.pid,abortChild.pid]) assert.throws(()=>process.kill(pid,0),/ESRCH/,'cooperative abort releases real descendants');
+    assert.equal((await nativeCall(abortTop,'subagent',{action:'status',id:abortOwned.id})).details.latest.outcome,'cancelled');
+    const failedTop=await nativeSession();
+    await failedTop.prompt('REAL-TREE-TOP-FAIL; synthetic descendant delegation authorized');
+    await until(()=>failedTop.getLastAssistantText()==='TOP INTEGRATED CHILD','failed descendant report integration');
+    const failureReport=failedTop.messages.find(message=>message.role==='custom' && message.customType==='subagent-report');
+    assert.match(failureReport.content,/CHILD REPORTED FAILED GRANDCHILD/,'a failed real descendant is integrated as failure evidence, not a successful grandchild result');
+    // A genuine async sendMessage preparation failure after prior settlement
+    // emits only the uncorrelated runtime error, not another native settlement.
+    const deliveryStart=(await nativeEvents()).length;
+    const deliveryTop=await nativeSession();
+    const deliveryStarted=Date.now();
+    await deliveryTop.prompt('REAL-TREE-TOP-DELIVERYFAULT; synthetic descendant delegation and public hook fault authorized');
+    await until(async()=>{const events=(await nativeEvents()).slice(deliveryStart);const child=events.find(event=>event.type==='request' && event.task.includes('REAL-TREE-CHILD-DELIVERYFAULT'));return child && events.some(event=>event.type==='grandchild-wait') && events.some(event=>event.pid===child.pid && event.type==='wire' && event.event==='agent_settled');},'child settles before asynchronous preparation fault');
+    const deliveryEvents=(await nativeEvents()).slice(deliveryStart);
+    const deliveryWaiting=deliveryEvents.find(event=>event.type==='grandchild-wait');
+    const deliveryNativeChild=deliveryEvents.find(event=>event.type==='request' && event.task.includes('REAL-TREE-CHILD-DELIVERYFAULT'));
+    const deliveryOwned=(await nativeCall(deliveryTop,'subagent',{action:'status'})).details[0];
+    process.kill(deliveryWaiting.pid,'SIGUSR1');
+    await until(()=>deliveryTop.messages.some(message=>message.role==='custom' && message.customType==='subagent-report'),'async delivery failure terminates owned run');
+    const deliveryFailed=(await nativeCall(deliveryTop,'subagent',{action:'status',id:deliveryOwned.id})).details;
+    assert.equal(deliveryFailed.latest.outcome,'failed');
+    assert.match(deliveryFailed.latest.error,/Runtime message delivery failed.*uncorrelated send_message/);
+    assert(deliveryFailed.latest.error.length<=1000);
+    const deliveryNativeFile=await readFile(deliveryFailed.latest.resultPath,'utf8');
+    assert.match(deliveryNativeFile,/WAITING FOR OWNED DESCENDANT/,'preserve the actual prior native answer, not fabricated integration');
+    assert.match(deliveryNativeFile,/uncorrelated send_message/);
+    await until(()=>[deliveryWaiting.pid,deliveryNativeChild.pid].every(pid=>{try{process.kill(pid,0);return false;}catch(error){assert.equal(error.code,'ESRCH');return true;}}),'delivery failure closes real subtree');
+    assert(Date.now()-deliveryStarted<8000,'delivery failure cannot wait for a nonexistent settlement or 30-second RPC timeout');
+    const deliveryWire=(await nativeEvents()).filter(event=>event.pid===deliveryNativeChild.pid);
+    const faultIndex=deliveryWire.findIndex(event=>event.type==='preparation-fault');
+    const runtimeError=deliveryWire.findIndex(event=>event.type==='wire' && event.event==='extension_error' && event.extensionPath==='<runtime>' && event.errorEvent==='send_message');
+    assert(faultIndex>=0 && runtimeError>faultIndex,'the unmodified SDK exposes the actual async failure through native RPC');
+    assert(deliveryWire.slice(0,faultIndex).some(event=>event.type==='wire' && event.event==='agent_settled'));
+    assert(!deliveryWire.slice(faultIndex).some(event=>event.type==='wire' && ['agent_start','agent_settled','message_end'].includes(event.event)),'failed preparation supplies no new settlement or delivered report');
+    const savedDescendants=(await readFile(deliveryOwned.sessionPath,'utf8')).trim().split('\n').map(JSON.parse).filter(entry=>entry.type==='custom' && entry.customType==='subagent-state');
+    const preservedDescendant=savedDescendants.at(-1).data;
+    assert.equal(preservedDescendant.latest.outcome,'completed');
+    assert.notEqual(preservedDescendant.latest.delivery,'delivered','an uncorrelated error cannot invent per-report success');
+    assert.match(await readFile(preservedDescendant.latest.resultPath,'utf8'),/GRANDCHILD RESULT/);
+    const deliveryRecovered=await nativeCall(deliveryTop,'subagent',{action:'send',id:deliveryOwned.id,message:'REAL-DIRECT-LEAF; explicit recovery after failed runtime, no delegation'});
+    assert.equal(deliveryRecovered.details.accepted,true);
+    await until(()=>deliveryTop.messages.filter(message=>message.role==='custom' && message.customType==='subagent-report').length===2,'explicit fault recovery report');
+    const recoveryReports=deliveryTop.messages.filter(message=>message.role==='custom' && message.customType==='subagent-report');
+    assert.deepEqual(recoveryReports.map(message=>message.details.outcome),['failed','completed']);
+    assert.match(recoveryReports[1].content,/REAL DIRECT LEAF/);
+    assert.notEqual((await nativeEvents()).filter(event=>event.type==='bound' && event.session===deliveryOwned.id).at(-1).pid,deliveryNativeChild.pid,'recovery reopens a new process with the same conversation');
+    await nativeCall(deliveryTop,'subagent',{action:'stop',id:deliveryOwned.id});
+    assert.match(await readFile(deliveryFailed.latest.resultPath,'utf8'),/uncorrelated send_message/,'safe reopen retains the failed run evidence');
+
+    // Reproduced SDK observability gap: a genuinely deferred preparation fault
+    // rejects the original accepted prompt without exposing a runtime error.
+    // Record the limit and stop explicitly; do not add another detection policy.
+    const deferredFaultStart=(await nativeEvents()).length;
+    const deferredFaultTop=await nativeSession();
+    const deferredFaultStarted=Date.now();
+    await deferredFaultTop.prompt('REAL-TREE-TOP-DELIVERYFAULT-DEFER; synthetic deferred preparation fault authorized');
+    await until(async()=>{const events=(await nativeEvents()).slice(deferredFaultStart);return events.some(event=>event.type==='grandchild-wait') && events.some(event=>event.type==='settlement-held');},'deferred fault settlement boundary');
+    const deferredFaultEvents=(await nativeEvents()).slice(deferredFaultStart);
+    const deferredFaultChild=deferredFaultEvents.find(event=>event.type==='settlement-held');
+    const deferredFaultLeaf=deferredFaultEvents.find(event=>event.type==='grandchild-wait');
+    const deferredFaultOwned=(await nativeCall(deferredFaultTop,'subagent',{action:'status'})).details[0];
+    const deferredQueueBoundary=(await nativeEvents()).length;
+    process.kill(deferredFaultLeaf.pid,'SIGUSR1');
+    await until(async()=>(await nativeEvents()).slice(deferredQueueBoundary).some(event=>event.pid===deferredFaultChild.pid && event.type==='lifecycle' && event.value.phase==='busy' && event.value.active===0),'new post-release report queue behind native settled hook');
+    process.kill(deferredFaultChild.pid,'SIGUSR2');
+    await until(async()=>(await nativeEvents()).slice(deferredFaultStart).some(event=>event.pid===deferredFaultChild.pid && event.type==='preparation-fault'),'actual deferred preparation failure');
+    process.kill(deferredFaultChild.pid,'SIGUSR2');
+    await until(async()=>(await nativeEvents()).slice(deferredFaultStart).some(event=>event.pid===deferredFaultChild.pid && event.type==='fault-idle-observation'),'public idle state after deferred fault');
+    const deferredFaultAfter=(await nativeEvents()).slice(deferredFaultStart).filter(event=>event.pid===deferredFaultChild.pid);
+    const deferredObservation=deferredFaultAfter.find(event=>event.type==='deferred-observation');
+    assert.equal(deferredObservation.pending,false);
+    assert(deferredObservation.queued>0,'the actual report was queued during settlement despite native pending=false');
+    const deferredFaultIndex=deferredFaultAfter.findIndex(event=>event.type==='preparation-fault');
+    assert(deferredFaultIndex>=0);
+    assert.deepEqual(deferredFaultAfter.slice(deferredFaultIndex).filter(event=>event.type==='wire' && event.event==='extension_error'),[],'record actual deferred fault exposure');
+    assert.equal(deferredFaultAfter.find(event=>event.type==='fault-idle-observation').idle,true);
+    assert.equal(deferredFaultAfter.find(event=>event.type==='fault-idle-observation').pending,false);
+    assert(!deferredFaultAfter.slice(deferredFaultIndex).some(event=>event.type==='wire' && ['agent_start','agent_settled','message_end'].includes(event.event)),'no fabricated new settlement or report delivery');
+    const deferredFaultResult=(await nativeCall(deferredFaultTop,'subagent',{action:'status',id:deferredFaultOwned.id})).details;
+    assert.equal(deferredFaultResult.latest.outcome,'running','unobservable deferred fault remains a gap, not a fabricated terminal result');
+    assert.equal(deferredFaultTop.messages.filter(message=>message.role==='custom' && message.customType==='subagent-report').length,0);
+    await nativeCall(deferredFaultTop,'subagent',{action:'stop',id:deferredFaultOwned.id});
+    await until(()=>[deferredFaultChild.pid,deferredFaultLeaf.pid].every(pid=>{try{process.kill(pid,0);return false;}catch(error){assert.equal(error.code,'ESRCH');return true;}}),'deferred failure closes real subtree');
+    assert(Date.now()-deferredFaultStarted<8000,'explicit stop safely bounds cleanup of the unobservable deferred fault');
+    console.log('LIMIT: real deferred preparation failure emits no runtime error/new settlement; policy cannot observe it, so explicit stop is required.');
+
+    // Navigation closes another real waiting tree without a settlement barrier.
+    const navigateStart=(await nativeEvents()).length;
+    const navigateTop=await nativeSession();
+    await navigateTop.prompt('REAL-TREE-TOP-PLAIN; synthetic descendant delegation authorized');
+    await until(async()=> (await nativeEvents()).slice(navigateStart).some(event=>event.type==='grandchild-wait'),'navigation tree waiting');
+    const navigateEvents=(await nativeEvents()).slice(navigateStart);
+    const navigateLeaf=navigateEvents.find(event=>event.type==='grandchild-wait');
+    const navigateChild=navigateEvents.find(event=>event.type==='request' && event.task.includes('REAL-TREE-CHILD'));
+    const target=navigateTop.sessionManager.getBranch().find(entry=>entry.type==='message' && entry.message.role==='user').id;
+    await navigateTop.navigateTree(target,{summarize:false});
+    for(const pid of [navigateLeaf.pid,navigateChild.pid]) assert.throws(()=>process.kill(pid,0),/ESRCH/,'navigation releases real descendants');
+    assert.equal(navigateTop.messages.filter(m=>m.role==='custom' && m.customType==='subagent-report').length,0,'abandoned branch receives no descendant report');
+    // A fresh actual CLI child exercises global discovery, target overrides,
+    // policy-only providers, CLI paths and MCP without a fixed tools list.
+    if(nativeContextParent) await nativeCall(nativeTop,'context_session',{action:'attach',selector:nativeContextParent.todo.id});
+    const probeParent = await instance();
+    const probeReceipt = await probeParent.call({action:'spawn',name:'native-probe',message:'REAL-PROBE: authorized synthetic Context attachment, document save and pinned readback',cwd:nativeCwd});
+    assert.equal(probeReceipt.details.accepted,true,JSON.stringify(probeReceipt.details));
+    await until(()=>probeParent.state.reports.length===1,'native loader probe report');
+    const probe = (await nativeEvents()).find(event=>event.type==='probe-results');
+    assert(probe,'actual tool execution reached the synthetic suite');
+    assert.match(JSON.stringify(probe.result.global_probe),/GLOBAL TOOL EXECUTED/);
+    assert.match(JSON.stringify(probe.result.codemode_probe),/codemode EXECUTED/);
+    assert.match(JSON.stringify(probe.result.deferred_probe),/deferred EXECUTED/);
+    assert.match(JSON.stringify(probe.result.lazy_probe),/LAZY EXECUTED/);
+    if(nativeContextParent) {
+      assert.equal(probe.result.saved.isError,false,JSON.stringify(probe.result.saved));
+      assert.match(JSON.stringify(probe.result.readback),/ORDINARY CHILD SAVED BODY/);
+      assert.doesNotMatch(JSON.stringify(probe.result.detached),new RegExp(nativeContextParent.todo.id));
+      const parentSelection=await nativeCall(nativeTop,'context_session',{action:'status'});
+      assert.match(JSON.stringify(parentSelection),new RegExp(nativeContextParent.todo.id),'ordinary child attachment never changes parent attachment');
+      const returned=probe.result.saved.result.structuredContent;
+      assert(returned.todo.revision>1,'actual writer returns the new revision');
+      assert.match(JSON.stringify(probe.result.readback),new RegExp(returned.documents.find(doc=>doc.title==='Ordinary child saved topic').current_version.replaceAll('.','\\.')),'readback uses returned current pin');
+    }
+    assert.equal(probe.result.hidden_probe.isError,true);
+    assert.match(JSON.stringify(probe.result.read),/TARGET PROJECT READ/);
+    assert.match(JSON.stringify(probe.result.cli_probe),/CLI RESOURCE EXECUTED/);
+    assert.match(JSON.stringify(probe.result.denied),/NATIVE POLICY DENIAL/);
+    assert.match(JSON.stringify(probe.result.mcp__allowed__lookup),/allowed: synthetic answer/);
+    assert.match(JSON.stringify(probe.result.mcp__registered__lookup),/registered: synthetic answer/);
+    assert.doesNotMatch(await readFile(mcpLog,'utf8'),/SHOULD-NOT-CONNECT|disabled/,'configured server retains precedence over same-name extension registration');
+    assert.doesNotMatch(JSON.stringify(probe.result.list_mcp_resources),/disabled/);
+    const declarations=(await nativeEvents()).find(event=>event.type==='request' && event.task.includes('REAL-PROBE')).declarations;
+    for(const hidden of ['hidden_probe','codemode_probe','deferred_probe']) assert(!declarations.includes(hidden),'native exposure is not widened');
+    await stopAll(probeParent);
+    if(nativeContextParent) {
+      const reopened=await probeParent.call({action:'send',id:probeReceipt.details.id,message:'REAL-CONTEXT-STATUS; inspect retained child attachment only'});
+      assert.equal(reopened.details.accepted,true,JSON.stringify(reopened.details));
+      await until(()=>probeParent.state.reports.length===2,'ordinary Context attachment survives process reopen');
+      const transcript=(await readFile(reopened.details.sessionPath,'utf8')).trim().split('\n').map(JSON.parse);
+      const status=transcript.filter(entry=>entry.message?.role==='toolResult' && entry.message.toolName==='context_session').at(-1);
+      assert.match(JSON.stringify(status),new RegExp(process.env.TEST_NATIVE_CONTEXT_OWNER));
+      assert.deepEqual(reopened.details.startup,probeReceipt.details.startup,'reopen preserves v2 resource identities');
+      await stopAll(probeParent);
+    }
+    // Native alternate-cwd trust remains independent of the parent's trusted cwd.
+    await writeFile(join(nativeAgent,'settings.json'),JSON.stringify({...nativeSettings,defaultProjectTrust:'never'}));
+    delete process.env.TEST_NATIVE_CONTEXT_OWNER; // This probe only exercises native policy/exposure, not another save.
+    const beforeUntrusted=(await nativeEvents()).length;
+    const untrusted=await probeParent.call({action:'spawn',name:'native-untrusted',message:'REAL-PROBE',cwd:nativeCwd});
+    assert.equal(untrusted.details.accepted,true,JSON.stringify(untrusted.details));
+    await until(()=>probeParent.state.reports.length===(nativeContextParent?3:2),'untrusted global-only probe');
+    const untrustedEvents=(await nativeEvents()).slice(beforeUntrusted);
+    assert(untrustedEvents.some(event=>event.type==='bound' && event.trusted===false));
+    const globalOnly=untrustedEvents.find(event=>event.type==='probe-results').result;
+    assert.match(JSON.stringify(globalOnly.global_probe),/GLOBAL TOOL EXECUTED/);
+    assert.doesNotMatch(JSON.stringify(globalOnly.read),/TARGET PROJECT READ/);
+    assert(probeParent.state.warnings.some(text=>text.includes('target project is untrusted')));
+    await stopAll(probeParent);
+    // Invalid ordinary policy settings must also release the reserved slot.
+    for(const [index,value] of [null,'','   '].entries()) {
+      await writeFile(join(nativeAgent,'settings.json'),JSON.stringify({...nativeSettings,subagents:{mcpPolicy:value}}));
+      const invalid=await probeParent.call({action:'spawn',name:`ordinary-invalid-policy-${index}`,message:'REAL-NEVER-SUBMIT',cwd:nativeCwd});
+      assert.equal(invalid.isError,true);
+      assert.equal(invalid.details.state,'failed','ordinary policy preflight cannot leave a reserved starting child');
+    }
+    // A broken first policy factory must fail real native startup before MCP connects.
+    await writeFile(mcpLog,'');
+    await writeFile(join(nativeAgent,'settings.json'),JSON.stringify({...nativeSettings,subagents:{mcpPolicy:brokenPolicyPath}}));
+    const broken=await probeParent.call({action:'spawn',name:'ordinary-broken-policy',message:'REAL-NEVER-SUBMIT',cwd:nativeCwd});
+    assert.equal(broken.isError,true);
+    assert.equal(broken.details.accepted,false);
+    assert.match(broken.details.error,/Synthetic policy failure/);
+    assert.equal(await readFile(mcpLog,'utf8'),'','fatal ordinary policy load precedes real native MCP session_start');
+    await writeFile(join(nativeAgent,'settings.json'),JSON.stringify(nativeSettings));
+    const startupModalPath=join(scratch,'native-startup-modal.ts');
+    await writeFile(startupModalPath,`export default pi=>pi.on('session_start',async(_event,ctx)=>{await ctx.ui.confirm('Native startup prerequisite','Must not reach parent modal');});`);
+    const startupRequests=(await nativeEvents()).filter(event=>event.type==='request').length;
+    const savedConfirm=probeParent.ctx.ui.confirm;
+    probeParent.ctx.ui.confirm=()=>{throw new Error('Blocking native startup dialog must not display an owner modal');};
+    process.argv.push('--extension',startupModalPath);
+    const startupStarted=Date.now();
+    const startupBlocked=await probeParent.call({action:'spawn',name:'native-startup-dialog',message:'REAL-NEVER-SUBMIT',cwd:nativeCwd});
+    assert.equal(startupBlocked.isError,true);
+    assert.match(startupBlocked.details.error,/blocking startup dialog before get_state/);
+    assert(Date.now()-startupStarted<2500,'actual SDK session_start modal fails immediately, not on the get_state budget');
+    assert.equal((await nativeEvents()).filter(event=>event.type==='request').length,startupRequests,'actual native startup failure submits no synthetic model task');
+    process.argv.splice(-2);
+    probeParent.ctx.ui.confirm=savedConfirm;
+    const replacementPath=join(scratch,'replacement-mcp.ts');
+    await writeFile(replacementPath,`import {Type} from '@earendil-works/pi-ai';export default pi=>{pi.registerCommand('mcp',{description:'Synthetic MCP owner',handler:async()=>{}});pi.registerTool({name:'replacement_owned',label:'replacement',description:'Synthetic replacement owns MCP',parameters:Type.Object({}),execute:async()=>({content:[{type:'text',text:'REPLACEMENT MCP OWNER'}]})});};`);
+    await writeFile(mcpLog,'');
+    process.argv.push('--extension',replacementPath);
+    const replacementStart=(await nativeEvents()).length;
+    const replacement=await probeParent.call({action:'spawn',name:'replacement-mcp',message:'REAL-PROBE',cwd:nativeCwd});
+    assert.equal(replacement.details.accepted,true,JSON.stringify(replacement.details));
+    await until(()=>probeParent.state.reports.some(report=>report.message.details.childId===replacement.details.id),'native replacement owner executes');
+    const owned=(await nativeEvents()).slice(replacementStart).find(event=>event.type==='probe-results').result;
+    assert.match(JSON.stringify(owned.replacement_owned),/REPLACEMENT MCP OWNER/);
+    assert.equal(await readFile(mcpLog,'utf8'),'','native replacement suppresses builtin MCP rather than connecting its configured/registered servers');
+    await stopAll(probeParent);
+    process.argv.splice(-2);
+    const restrictionsStart=(await nativeEvents()).length;
+    process.argv.push('--tools','probe_suite','--exclude-tools','read');
+    const restricted=await probeParent.call({action:'spawn',name:'native-restricted-tools',message:'REAL-PROBE',cwd:nativeCwd});
+    assert.equal(restricted.details.accepted,true,JSON.stringify(restricted.details));
+    await until(()=>probeParent.state.reports.some(report=>report.message.details.childId===restricted.details.id),'explicit native tool restrictions');
+    const restrictedResult=(await nativeEvents()).slice(restrictionsStart).find(event=>event.type==='probe-results').result;
+    assert.equal(restrictedResult.global_probe.isError,true,'ordinary launch must not widen an explicit tool list');
+    assert.equal(restrictedResult.read.isError,true,'ordinary launch preserves explicit builtin exclusion');
+    assert.doesNotMatch(JSON.stringify(restrictedResult),/GLOBAL TOOL EXECUTED|TARGET PROJECT READ/);
+    await stopAll(probeParent);
+    process.argv.splice(-4);
+    // Real leaf dialogs travel through two RPC owners, retaining the label chain.
+    const relayed=[];
+    const dialogRoot=await nativeSession(nativeCwd,true,{
+      confirm:async(title,message)=>{relayed.push({method:'confirm',title,message});return false;},
+      select:async(title,options)=>{relayed.push({method:'select',title,options});return 'B';},
+      input:async(title,placeholder)=>{relayed.push({method:'input',title,placeholder});return 'NATIVE INPUT';},
+      editor:async(title,prefill)=>{relayed.push({method:'editor',title,prefill});return 'NATIVE EDITOR';},
+    });
+    await dialogRoot.prompt('REAL-DIALOG-TOP; nested synthetic delegation and supported dialogs authorized');
+    await until(()=>dialogRoot.getLastAssistantText()==='NESTED DIALOG INTEGRATED','RPC-owner dialog relay');
+    assert.deepEqual(relayed.map(item=>item.method),['confirm','select','input','editor']);
+    for(const item of relayed) assert.match(item.title,/dialog-child.*dialog-leaf.*Nested/,'nested native RPC preserves each owner label');
+    const answers=(await nativeEvents()).find(event=>event.type==='nested-answers').answers;
+    assert.deepEqual(answers,{confirm:false,select:'B',input:'NATIVE INPUT',editor:'NATIVE EDITOR'});
+    let lateNestedEditor;
+    const dialogStopRoot=await nativeSession(nativeCwd,true,{
+      confirm:async()=>false,select:async()=> 'A',input:async()=> 'early answer',
+      editor:()=>new Promise(resolve=>{lateNestedEditor=resolve;}),
+    });
+    await dialogStopRoot.prompt('REAL-DIALOG-TOP; nested synthetic delegation and supported dialogs authorized');
+    await until(()=>lateNestedEditor!==undefined,'real nested editor waits at owning root');
+    const dialogOwned=(await nativeCall(dialogStopRoot,'subagent',{action:'status'})).details[0];
+    const nestedStopStarted=Date.now();
+    await nativeCall(dialogStopRoot,'subagent',{action:'stop',id:dialogOwned.id});
+    assert(Date.now()-nestedStopStarted<2500,'real nested stop does not await editor/user dismissal');
+    assert.equal((await nativeCall(dialogStopRoot,'subagent',{action:'status',id:dialogOwned.id})).details.latest.outcome,'cancelled');
+    const reopenedNested=await nativeCall(dialogStopRoot,'subagent',{action:'send',id:dialogOwned.id,message:'REAL-DIRECT-LEAF; no dialogs or delegation'});
+    assert.equal(reopenedNested.details.accepted,true);
+    lateNestedEditor('LATE NESTED EDITOR ANSWER');
+    await until(()=>dialogStopRoot.messages.some(message=>message.role==='custom' && message.customType==='subagent-report' && message.details.runId===reopenedNested.details.runId),'reopened native child ignores old editor answer');
+    const reopenedReport=dialogStopRoot.messages.find(message=>message.role==='custom' && message.customType==='subagent-report' && message.details.runId===reopenedNested.details.runId);
+    assert.match(reopenedReport.content,/REAL DIRECT LEAF/);
+    assert.doesNotMatch(JSON.stringify(dialogStopRoot.sessionManager.getBranch().filter(entry=>entry.customType==='subagent-state')),/LATE NESTED EDITOR ANSWER|Synthetic prefill/);
+    console.log('PASS: real offline SDK/CLI direct leaves in both wire orders, deferred and streaming three-level report integration, newer activity epoch, abort/navigation tree cleanup, and nested RPC-owner dialogs/stop/reopen.');
+    console.log('PASS: native trusted/untrusted target and CLI discovery, lazy/codemode/deferred/hidden exposure, builtin override, configured/registered/replacement MCP ownership, and ordinary broken-policy zero connections.');
+    console.log(contextPackage ? 'PASS: ordinary full Context independent attachment, authorized save with returned revision/pin readback, parent attachment isolation and child attachment-preserving reopen.' : 'SKIP: ordinary full Context integration (set CONTEXT_PACKAGE_DIR to opt in).');
+  } finally {
+    for (const session of nativeSessions) { await session.extensionRunner.emit({type:'session_shutdown',reason:'quit'}); session.dispose(); }
+    for(const pid of new Set((await nativeEvents()).filter(event=>event.type==='bound' && event.pid!==process.pid).map(event=>event.pid))) assert.throws(()=>process.kill(pid,0),/ESRCH/,`native child ${pid} must be gone after cleanup`);
+    process.argv.splice(0,process.argv.length,...savedArgs);
+    delete process.env.TEST_SUBAGENT_REAL_SDK;
+    process.env.PI_CODING_AGENT_DIR=oldAgentDir;
+  }
+
   process.env.PI_SUBAGENT = '1';
   const guarded = await instance();
-  assert.equal(guarded.extension.tools.size, 0, 'child cannot register delegation tool');
+  assert.equal(guarded.extension.tools.size, 0, 'legacy child cannot register delegation tool');
+  process.env.PI_SUBAGENT_PROTOCOL='2';
+  const ordinaryGuard=await instance();
+  assert(ordinaryGuard.extension.tools.has('subagent'),'ordinary protocol children initialize the actual manager normally');
+  const legacyGuardSnapshot=await legacySnapshot(ordinaryGuard.state.id,'legacy-in-ordinary',{web:false});
+  const inheritedLegacy=await instance({id:ordinaryGuard.state.id,branch:[legacyGuardSnapshot]});
+  const legacyReceipt=await inheritedLegacy.call({action:'send',name:'legacy-in-ordinary',message:'normal'});
+  assert.equal(legacyReceipt.details.accepted,true);
+  await until(()=>inheritedLegacy.state.reports.length===1);
+  assert.equal((await logs()).find(row=>row.type==='launch' && row.child===legacyReceipt.details.id).protocol,undefined,'legacy reopen explicitly removes an inherited protocol marker');
+  let legacyConfirms=0;
+  inheritedLegacy.ctx.ui.confirm=async()=>{legacyConfirms++;return true;};
+  await inheritedLegacy.call({action:'send',id:legacyReceipt.details.id,message:'approval'});
+  await until(()=>inheritedLegacy.state.reports.length===2);
+  assert.equal(legacyConfirms,0,'saved narrowed legacy children cannot obtain a new owner approval');
+  const legacyResponse=(await logs()).findLast(row=>row.child===legacyReceipt.details.id && row.type==='command' && row.command.type==='extension_ui_response').command;
+  assert.equal(legacyResponse.cancelled,true,'legacy denial must be cancellation, not a relayed boolean answer');
+  assert.match(inheritedLegacy.state.reports.at(-1).message.content,/Approval denied: true/);
+  assert.match(inheritedLegacy.state.reports.at(-1).message.content,/cannot obtain new approval/);
+  assert.match(await readFile((await snapshot(inheritedLegacy,legacyReceipt.details.id)).latest.resultPath,'utf8'),/cannot obtain new approval/);
+  await inheritedLegacy.call({action:'send',id:legacyReceipt.details.id,message:'nonfatal-delivery legacy runtime origin'});
+  await until(()=>inheritedLegacy.state.reports.length===3);
+  assert.equal((await snapshot(inheritedLegacy,legacyReceipt.details.id)).latest.outcome,'completed','legacy runtime send_message errors retain their existing diagnostic-only behavior');
+  assert.match(inheritedLegacy.state.reports.at(-1).message.content,/Nonfatal delivery diagnostic/);
+  await stopAll(inheritedLegacy);
+  delete process.env.PI_SUBAGENT_PROTOCOL;
   delete process.env.PI_SUBAGENT;
   assert.equal(parent.state.warnings.length, 0);
   execFileSync(process.execPath, [join(directory, 'physical-model.test.mjs')], { stdio: 'inherit' });

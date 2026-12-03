@@ -1,6 +1,8 @@
-// Opt-in LIVE check: default-enabled native web search, automatic reports, and saved follow-up.
+// Opt-in LIVE check: normally configured native web search, reports, and saved follow-up.
+// Requires installed Pi, model/search credentials and web_search enabled with direct exposure
+// in normal global configuration. Uses real credentials/network calls and incurs usage costs.
 // Asserts actual successful web_search in the real child's transcript; no shell fallback.
-// Run: node pi/extensions/subagent/tests/smoke.mjs provider/model
+// Run only when authorized: node pi/extensions/subagent/tests/smoke.mjs provider/model
 // Parent extension runtime is mocked; child uses the installed Pi CLI and a real model.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -63,7 +65,7 @@ try {
   const searches = messages.filter(message => message.role === 'toolResult' && message.toolName === 'web_search');
   assert.equal(searches.length, 1, 'must execute the real web_search, not just mention it');
   assert.equal(searches[0].isError, false, 'the actual search must succeed');
-  assert.equal(searches[0].details.provider, model.provider === 'anthropic' ? 'anthropic' : 'codex');
+  assert(['anthropic','codex'].includes(searches[0].details.provider), 'normally configured native web_search must identify its supported provider');
   assert(searches[0].details.sources.some(source => source.url.startsWith('https://www.iana.org/')));
   assert(!messages.some(message => message.role === 'toolResult' && message.toolName === 'bash'), 'no shell fallback');
   const originalReport = await readFile(reportPath, 'utf8');
@@ -78,7 +80,7 @@ try {
   assert.match(reports.at(-1).content, /research\.md/);
   const stopped = await call({ action: 'stop', id: started.details.id });
   assert.equal(stopped.details.state, 'closed');
-  console.log(`Live smoke passed: ${reference}, successful default-enabled native web_search (verified in child transcript, no shell fallback), /tmp report, automatic reports, reopened follow-up preserving evidence, clean stop.`);
+  console.log(`Live smoke passed: ${reference}, successful normally configured native web_search (verified in child transcript, no shell fallback), /tmp report, automatic reports, reopened follow-up preserving evidence, clean stop.`);
 } finally {
   await emit({ type: 'session_shutdown', reason: 'quit' });
   process.argv[1] = originalScript;

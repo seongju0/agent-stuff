@@ -1,8 +1,43 @@
-// Deterministic RPC fixture, never calls a provider or loads user resources.
+// External executable fixture: deterministic RPC, or the real offline SDK/CLI
+// with scratch resources and synthetic model streams. No external provider calls.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import readline from 'node:readline';
 
+if (process.env.TEST_SUBAGENT_REAL_SDK === '1') {
+  // External executable boundary only: the installed, unmodified CLI owns loading,
+  // session events, tools, RPC UI and manager orchestration. Offline forbids catalog I/O.
+  const root = process.env.PI_TEST_PACKAGE_ROOT;
+  const { pathToFileURL } = await import('node:url');
+  const { setupCli } = await import(pathToFileURL(join(root, 'dist/cli/setup.js')));
+  const { main } = await import(pathToFileURL(join(root, 'dist/main.js')));
+  // Observe genuine SDK wire events, never transcript/UI bodies. One scenario
+  // reorders only its genuine quiescence and native settlement records.
+  const rawWrite = process.stdout.write.bind(process.stdout);
+  const held = [];
+  const write = (chunk, done) => {
+    let record;
+    try { record = JSON.parse(String(chunk)); } catch {}
+    const lifecycle = record?.type === 'extension_ui_request' && record.method === 'setStatus' && record.statusKey === 'subagent-lifecycle-v2' ? JSON.parse(record.statusText) : undefined;
+    if (process.env.TEST_NATIVE_LOG && (lifecycle || ['agent_start','agent_settled','extension_error'].includes(record?.type) || (record?.type==='message_end' && record.message?.role==='custom' && record.message.customType==='subagent-report'))) appendFileSync(process.env.TEST_NATIVE_LOG,JSON.stringify({pid:process.pid,type:'wire',event:record.type,phase:lifecycle?.phase,active:lifecycle?.active,...(record.type==='extension_error'?{extensionPath:record.extensionPath,errorEvent:record.event,error:record.error}:{})})+'\n');
+    return rawWrite(chunk,done);
+  };
+  process.stdout.write = (chunk, encodingOrCallback, callback) => {
+    const done = typeof encodingOrCallback === 'function' ? encodingOrCallback : callback;
+    let record;
+    try { record = JSON.parse(String(chunk)); } catch {}
+    if (process.env.TEST_NATIVE_ORDER === 'settled-first' && record?.type === 'extension_ui_request' && record.method === 'setStatus' && record.statusKey === 'subagent-lifecycle-v2' && JSON.parse(record.statusText).phase === 'quiescent') {
+      held.push(chunk); done?.(); return true;
+    }
+    if (record?.type === 'agent_settled') return write(chunk, () => {
+      for (const status of held.splice(0)) write(status);
+      done?.();
+    });
+    return write(chunk,done);
+  };
+  setupCli();
+  await main([...process.argv.slice(2), '--offline']);
+} else {
 const args = process.argv.slice(2);
 const value = (flag) => args[args.indexOf(flag) + 1];
 const id = value('--session-id');
@@ -13,7 +48,12 @@ if (!existsSync(file)) writeFileSync(file, JSON.stringify({ type: 'session', ver
 const log = (record) => appendFileSync(process.env.TEST_SUBAGENT_LOG, JSON.stringify({ child: id, pid: process.pid, ...record }) + '\n');
 const output = (record) => process.stdout.write(JSON.stringify(record) + '\n');
 const response = (command, data) => output({ type: 'response', id: command.id, command: command.type, success: true, data });
-log({ type: 'launch', args, cwd: process.cwd(), subagent: process.env.PI_SUBAGENT });
+log({ type: 'launch', args, cwd: process.cwd(), subagent: process.env.PI_SUBAGENT, protocol: process.env.PI_SUBAGENT_PROTOCOL });
+const ordinary = process.env.PI_SUBAGENT_PROTOCOL === '2';
+function lifecycle(phase) {
+  if (ordinary) output({ type: 'extension_ui_request', id: `lifecycle-${phase}`, method: 'setStatus', statusKey: 'subagent-lifecycle-v2', statusText: JSON.stringify({ version: 2, phase, active: 0, projectTrusted: true }) });
+}
+lifecycle('ready');
 let active;
 let retry = false;
 const entries = readFileSync(file, 'utf8').split('\n').filter(Boolean).map(JSON.parse).filter(entry => entry.type !== 'session');
@@ -37,6 +77,7 @@ function answer(text, stopReason = 'stop') {
 function complete(text = 'Answer from child') {
   answer(text);
   output({ type: 'agent_end', willRetry: false, messages: [] });
+  lifecycle('quiescent'); // Real SDK emits extension statuses before its native event.
   output({ type: 'agent_settled', aborted: false });
   output({ type: 'agent_settled', aborted: false }); // Duplicate settlement must not duplicate reporting.
   active = undefined;
@@ -110,8 +151,15 @@ const lines = readline.createInterface({ input: process.stdin });
 lines.on('line', (line) => {
   const command = JSON.parse(line);
   log({ type: 'command', command });
-  if (command.type === 'extension_ui_response') { complete(`Approval denied: ${command.confirmed === false && command.cancelled === true}`); return; }
+  if (command.type === 'extension_ui_response') {
+    if (active?.message.includes('dialog-')) response(active, { disposition: 'started' });
+    complete(`Approval denied: ${command.confirmed === false || command.cancelled === true}`); return;
+  }
   if (command.type === 'get_state') {
+    if (process.env.TEST_SUBAGENT_STARTUP_DIALOG === '1') {
+      output({type:'extension_ui_request',id:'startup-dialog',method:'confirm',title:'Startup permission',message:'Unsupported startup'});
+      return;
+    }
     response(command, { sessionId: id, sessionFile: file, model: { provider: value('--provider'), id: value('--model') === 'mismatch' ? 'wrong' : value('--model'), contextWindow: 100000 }, thinkingLevel: args.includes('--thinking') ? value('--thinking') : 'off' });
   } else if (command.type === 'get_session_stats') {
     const cost = readFileSync(file, 'utf8').split('\n').filter(Boolean).map(JSON.parse).reduce((total, entry) => total + (entry.message?.usage?.cost?.total ?? 0), 0);
@@ -133,11 +181,19 @@ lines.on('line', (line) => {
     if (deferred) { append({ type: 'message', message: deferred }); deferred = undefined; }
   } else if (command.type === 'prompt') {
     active = command;
+    output({ type: 'agent_start' });
+    lifecycle('busy');
     contextTokens = 2500;
     const message = { role: 'user', content: command.message, timestamp: ++time };
     append({ type: 'message', message });
     output({ type: 'message_end', message });
     if (command.message.includes('handled')) { response(command, { disposition: 'handled' }); return; }
+    if (command.message.includes('dialog-')) {
+      const method = ['confirm','select','input','editor'].find(method=>command.message.includes(`dialog-${method}`));
+      output({type:'extension_ui_request',id:`dialog-${method}`,method,title:'Synthetic question',message:'Allow synthetic operation?',options:['A','B'],placeholder:'placeholder',prefill:'SECRET_PREFILL',...(command.message.includes('timeout')?{timeout:60}:{})});
+      output({type:'extension_ui_request',id:'error-notice',method:'notify',message:'Synthetic diagnostic survives a normal assistant response',notifyType:'error'});
+      return;
+    }
     if (command.message.includes('before-acceptance')) { complete('Fast answer before prompt response'); response(command, { disposition: 'started' }); return; }
     response(command, { disposition: 'started' });
     if (command.message.includes('transcript-hold')) { startStream(); return; }
@@ -161,8 +217,19 @@ lines.on('line', (line) => {
     if (command.message.includes('crash')) { process.exit(2); }
     if (command.message.includes('malformed')) { process.stdout.write('not-json\n'); return; }
     if (command.message.includes('approval')) { output({ type: 'extension_ui_request', id: 'approval', method: 'confirm', title: 'Permission?', message: 'Allow?' }); return; }
+    if (command.message.includes('delivery-fault')) {
+      answer('Preserved native answer before delivery failure');
+      output({type:'agent_settled',aborted:false});
+      output({type:'extension_error',extensionPath:'<runtime>',event:'send_message',error:'Synthetic delivery failure '+ 'X'.repeat(1500)});
+      return;
+    }
+    if (command.message.includes('nonfatal-delivery')) {
+      output({type:'extension_error',extensionPath:command.message.includes('extension-origin')?'/fixture/provider.ts':'<runtime>',event:command.message.includes('other-event')?'send_user_message':'send_message',error:'Nonfatal delivery diagnostic'});
+      complete('Native answer with nonfatal diagnostic');return;
+    }
     if (command.message.includes('error')) {
       answer('', 'error');
+      lifecycle('quiescent');
       output({ type: 'agent_settled', aborted: false });
       return;
     }
@@ -170,6 +237,7 @@ lines.on('line', (line) => {
       const message = { role: 'assistant', content: [{ type: 'text', text: '雪☃️\u2028line\u2029paragraph' }], stopReason: 'stop', timestamp: ++time };
       const bytes = Buffer.from(JSON.stringify({ type: 'message_end', message }) + '\r\n');
       for (const byte of bytes) process.stdout.write(Buffer.from([byte]));
+      lifecycle('quiescent');
       output({ type: 'agent_settled', aborted: false });
       return;
     }
@@ -182,3 +250,4 @@ lines.on('line', (line) => {
   else response(command);
 });
 lines.on('close', () => { log({ type: 'shutdown' }); process.exit(0); });
+}

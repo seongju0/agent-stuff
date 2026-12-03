@@ -53,7 +53,7 @@ Token usage is returned to Pi with catalog-priced estimates. Search-specific ser
 
 ## Subagents and loading
 
-Pi discovers `extensions/web-search/index.ts` in normal sessions. `/reload` is required after installation/removal changes. Subagents explicitly load this same file and allow `web_search` by default (`web: false` is an explicit opt-out); MCP remains opt-in. There is no `web_enable` step. Already saved children retain their spawn-time web setting.
+Pi discovers `extensions/web-search/index.ts` in normal sessions. `/reload` is required after installation/removal changes. With the full-tool native subagent launcher, new children discover `web_search` only when normally configured through their global/target-project resources; MCP likewise follows normal native configuration. New spawns reject the removed `web`/`mcpServers` capability options. Older saved children retain their saved web/MCP restrictions on reopen. There is no `web_enable` step. See the [subagent guide](../subagent/README.md) for startup and compatibility details.
 
 The extension replaces `npm:pi-web-access`; do not enable both, since they register the same `web_search` name.
 

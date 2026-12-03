@@ -1,33 +1,42 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { piInvocation } from "../lib/pi-invocation.ts";
-import type { JsonAgentSessionEvent, RpcCommand, RpcResponse, RpcExtensionUIRequest } from "@earendil-works/pi-coding-agent";
+import type { JsonAgentSessionEvent, RpcCommand, RpcResponse, RpcExtensionUIRequest, RpcExtensionUIResponse } from "@earendil-works/pi-coding-agent";
 
 const COMMAND_TIMEOUT = 30_000;
 const MAX_RECORD = 16 * 1024 * 1024;
 
-type Record = JsonAgentSessionEvent | RpcResponse | RpcExtensionUIRequest | { type: "extension_error"; error: string };
+type Record = JsonAgentSessionEvent | RpcResponse | RpcExtensionUIRequest | { type: "extension_error"; error: string; extensionPath?: string; event?: string };
 
 /** Small RPC transport: unlike RpcClient, exposes process death and cancels unsupported approval dialogs. */
 export class ChildRpc {
   private child: ChildProcessWithoutNullStreams;
   private pending = new Map<string, { resolve: (data: unknown) => void; reject: (error: Error) => void }>();
   private sequence = 0;
+  private pauses = 0;
+  private budgets = new Set<{ pause(): void; resume(): void }>();
+  private inputReady = false;
+  private cancelDialogs?: () => void;
   private failure?: Error;
   private closing?: Promise<void>;
   private exited: Promise<void>;
   private ended = false;
   private stderr = "";
 
-  constructor(args: string[], cwd: string, onEvent: (event: Record) => void, onFailure: (error: Error) => void) {
+  constructor(args: string[], cwd: string, onEvent: (event: Record) => void, onFailure: (error: Error) => void, options?: { ordinary: boolean; onUI: (request: RpcExtensionUIRequest, rpc: ChildRpc) => void; cancelUI: () => void }) {
+    this.cancelDialogs = options?.cancelUI;
+    const env: NodeJS.ProcessEnv = { ...process.env, PI_SUBAGENT: "1", HERDR_RESEARCH_DIR: "", HERDR_RESEARCH_WORKER: "" };
+    if (options?.ordinary) env.PI_SUBAGENT_PROTOCOL = "2";
+    else delete env.PI_SUBAGENT_PROTOCOL;
     const launch = piInvocation(["--mode", "rpc", ...args]);
     this.child = spawn(launch.command, launch.args, {
       cwd, shell: false, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, PI_SUBAGENT: "1", HERDR_RESEARCH_DIR: "", HERDR_RESEARCH_WORKER: "" },
+      env,
     });
     this.exited = new Promise((resolve) => this.child.once("close", () => { this.ended = true; resolve(); }));
     const fail = (error: Error) => {
       if (this.failure) return;
       this.failure = error;
+      this.cancelUI();
       for (const request of this.pending.values()) request.reject(error);
       this.pending.clear();
       if (!this.closing) onFailure(error);
@@ -57,11 +66,21 @@ export class ChildRpc {
             if (!request) continue;
             if (typeof record.success !== "boolean") throw new Error("Invalid RPC response");
             this.pending.delete(record.id!);
-            if (record.success) request.resolve("data" in record ? record.data : undefined);
+            if (record.success) {
+              if (record.command === "get_state") this.inputReady = true;
+              request.resolve("data" in record ? record.data : undefined);
+            }
             else request.reject(new Error(record.error));
           } else if (record.type === "extension_ui_request") {
             if (["confirm", "select", "input", "editor"].includes(record.method)) {
-              this.child.stdin.write(JSON.stringify({ type: "extension_ui_response", id: record.id, cancelled: true, confirmed: false }) + "\n");
+              if (options?.ordinary) {
+                if (!this.inputReady) {
+                  fail(new Error("Child requested a blocking startup dialog before get_state; configure the provider before launching. No task submitted."));
+                  void this.close();
+                  return;
+                }
+                options.onUI(record, this);
+              } else this.replyUI({ type: "extension_ui_response", id: record.id, cancelled: true });
             }
             onEvent(record);
           } else {
@@ -79,16 +98,44 @@ export class ChildRpc {
     });
   }
 
+  replyUI(response: RpcExtensionUIResponse) {
+    if (!this.failure && !this.closing) this.child.stdin.write(JSON.stringify(response) + "\n");
+  }
+
+  pauseBudget(): () => void {
+    if (this.pauses++ === 0) for (const budget of this.budgets) budget.pause();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (this.pauses > 0 && --this.pauses === 0) for (const budget of this.budgets) budget.resume();
+    };
+  }
+
+  cancelUI() { this.cancelDialogs?.(); }
+
   request<T>(command: RpcCommand, signal?: AbortSignal): Promise<T> {
     if (this.failure) return Promise.reject(this.failure);
     if (this.closing) return Promise.reject(new Error("Child is closing"));
     signal?.throwIfAborted();
     const id = `subagent-${++this.sequence}`;
     return new Promise<T>((resolve, reject) => {
-      const clean = () => { clearTimeout(timer); signal?.removeEventListener("abort", abort); this.pending.delete(id); };
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let remaining = COMMAND_TIMEOUT;
+      let started = 0;
+      const budget = {
+        pause: () => { if (timer) { clearTimeout(timer); timer = undefined; remaining -= Date.now() - started; } },
+        resume: () => {
+          if (timer) return;
+          started = Date.now();
+          timer = setTimeout(() => rejectRequest(new Error(`Child RPC ${command.type} timed out after 30 seconds`)), Math.max(0, remaining));
+        },
+      };
+      const clean = () => { clearTimeout(timer); this.budgets.delete(budget); signal?.removeEventListener("abort", abort); this.pending.delete(id); };
       const rejectRequest = (error: Error) => { clean(); reject(error); };
       const abort = () => rejectRequest(new Error("Child request cancelled before acceptance"));
-      const timer = setTimeout(() => rejectRequest(new Error(`Child RPC ${command.type} timed out after 30 seconds`)), COMMAND_TIMEOUT);
+      this.budgets.add(budget);
+      if (!this.pauses) budget.resume();
       this.pending.set(id, { resolve: (data) => { clean(); resolve(data as T); }, reject: rejectRequest });
       signal?.addEventListener("abort", abort, { once: true });
       this.child.stdin.write(JSON.stringify({ ...command, id }) + "\n", (error) => { if (error) rejectRequest(error); });
@@ -97,6 +144,7 @@ export class ChildRpc {
 
   close(): Promise<void> {
     if (this.closing) return this.closing;
+    this.cancelUI();
     this.closing = (async () => {
       for (const request of this.pending.values()) request.reject(new Error("Child closed"));
       this.pending.clear();
