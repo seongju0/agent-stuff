@@ -11,6 +11,9 @@ file, not a replacement to install.
 - Keep the root README to a concise description and linked inventory. Put
   adoption details, dependencies and prerequisites in the owning skill or feature
   documentation rather than repeating them in the catalog.
+- Keep documentation clear and concise. READMEs should cover purpose, use and
+  important limits; link to code or focused references instead of repeating
+  implementation details. Preserve consequential prerequisites and caveats.
 - Keep standalone stateful tools (such as `context`) in their own repositories;
   reference rather than vendor them.
 - No installer, resource manifest, registry, provisioning or automatic migration.

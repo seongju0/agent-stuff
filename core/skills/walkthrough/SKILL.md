@@ -40,6 +40,8 @@ For processes, decisions and interacting rules, prefer a compact illustration as
 
 Prose, bullets and short lists remain defaults for simple questions. Concrete input/output or code can show exact rules, including whether order or membership changes. Use labeled screenshots/recordings for appearance or interaction, and task lists/counts/status callouts for actions and progress.
 
+For architecture maps, lifecycle/state models or before/after structural changes, read [System views](references/system-views.md) before drafting. It covers meaningful connections, state transitions and version comparisons independently of the drawing notation.
+
 Preserve these distinctions when choosing and explaining a view:
 - A connected caller path is not merely an API capability; a new owner does not prove callers use it. Distinguish changed and unchanged responsibilities.
 - Partial failure does not mean nothing happened. Explain what remains and how retries handle it; do not imply rollback, automatic repair or exactly-once behavior without source evidence.
@@ -50,7 +52,9 @@ This index is a starting point, not an exhaustive menu or required format. Adapt
 
 An available renderer presents supplied claims; it does not verify them or perform the actions shown. Keep an independently useful prose takeaway beside tool-rendered visuals, since copying the assistant's answer may omit tool cards. In authored documents or without that renderer, use readable prose, tables or supported diagrams—not tool JSON.
 
-Keep labels short, connections source-grounded and diagrams readable at the destination’s width. Split a dense diagram rather than shrinking it. Prose explains purpose and limits; the visual carries connections.
+Keep labels short, connections source-grounded and visuals readable at the destination’s width; split dense views rather than shrinking them. Prose explains purpose and limits; the visual carries connections.
+
+Once Mermaid is selected, read the [Mermaid authoring skill](../mermaid/SKILL.md) for syntax, focused type references and destination-aware layout. This skill retains representation selection; the companion handles the chosen diagram.
 
 Use fenced Mermaid where the destination supports it; do not require a rendering check before each diagram. For a known unsupported destination or an actual rendering failure, provide readable text; honor requests for Mermaid source. Do not claim visual verification you did not perform or add a routine disclaimer.
 

@@ -47,6 +47,7 @@ try {
   assert.deepEqual(loaded.extensions.map(extension => extension.path).sort(), extensions.map(path => join(env.PI_CODING_AGENT_DIR, "extensions", basename(path), "index.ts")).sort());
   assert.ok(!loaded.extensions.some(extension => extension.tools.has("context_recap")), "Catalog does not bundle Context");
   assert.ok(!extensions.some(path => basename(path) === "context"));
+  assert.ok(!extensions.some(path => basename(path) === "reply-visuals"), "Retired assistant styling/prompt extension is not copied or loaded");
   const taskExt = loaded.extensions.filter(extension => extension.tools.has("task"));
   assert.equal(taskExt.length, 1);
   assert.equal(basename(dirname(taskExt[0].path)), "task");
@@ -82,7 +83,7 @@ try {
   const skills = loadSkills({ cwd: scratch, agentDir: env.PI_CODING_AGENT_DIR, skillPaths: [join(env.PI_CODING_AGENT_DIR, "skills")], includeDefaults: false });
   assert.deepEqual(skills.diagnostics, []);
   assert.equal(skills.skills.length, skillDirs.length);
-  for (const name of ["plan", "research", "herdr", "pi-session", "agy-review", "draft-pr", "peer-review", "to-linear", "implement"]) {
+  for (const name of ["plan", "research", "herdr", "pi-session", "agy-review", "draft-pr", "peer-review", "to-linear", "implement", "mermaid"]) {
     const renamed = skills.skills.filter(skill => skill.name === name);
     assert.equal(renamed.length, 1, `Copied catalog exposes exactly one ${name} skill`);
     assert.equal(renamed[0].filePath, join(env.PI_CODING_AGENT_DIR, "skills", name, "SKILL.md"));
@@ -109,6 +110,10 @@ try {
     "to-linear/references/documents.md",
     "to-linear/references/keeping-aligned.md",
     "walkthrough/references/pr-walkthrough.md",
+    "walkthrough/references/system-views.md",
+    "mermaid/references/flowcharts.md",
+    "mermaid/references/sequences.md",
+    "mermaid/references/states.md",
   ]) {
     const file = join(env.PI_CODING_AGENT_DIR, "skills", relative);
     const body = await readFile(file, "utf8");
@@ -120,6 +125,20 @@ try {
   }
   console.log("PASS: shared code-change guidance and stage references resolve in copied skill directories.");
 
+  // The companion's working examples must also work in this catalog's native
+  // destination. This is not a promise about every Mermaid type or renderer.
+  const { render: renderMermaid } = await import(pathToFileURL(join(piRoot, "node_modules/lovely-mermaid/dist/index.js")));
+  for (const name of ["flowcharts", "sequences", "states"]) {
+    const body = await readFile(join(env.PI_CODING_AGENT_DIR, "skills/mermaid/references", `${name}.md`), "utf8");
+    const examples = [...body.matchAll(/```mermaid\n([\s\S]*?)\n```/g)];
+    assert.ok(examples.length, `${name} has a working example`);
+    for (const [, source] of examples) {
+      const art = renderMermaid(source);
+      assert.ok(art && !art.warnings.length, `${name} example must render without warnings`);
+    }
+  }
+  console.log("PASS: copied Mermaid flowchart/sequence/state examples render through the real native library.");
+
   let suites = 0;
   for (const path of extensions) {
     const test = join(path, "tests/test.mjs");
@@ -130,12 +149,12 @@ try {
     assert.equal(result.status, 0, `${path} suite failed${result.signal ? ` (${result.signal})` : ""}`);
     suites++;
   }
-  for (const suite of ["tests/checkout.test.mjs"]) {
+  for (const suite of ["tests/checkout.test.mjs", "pi/tests/mermaid.test.mjs"]) {
     const result = spawnSync(process.execPath, [join(repo, suite)], { cwd: repo, env, stdio: "inherit" });
     if (result.error) throw result.error;
     assert.equal(result.status, 0, `${suite} flow checks failed`);
   }
-  console.log(`\nPASS: copied-resource discovery, ${suites} retained extension suites and checkout flows; temporary state only.`);
+  console.log(`\nPASS: copied-resource discovery, ${suites} retained extension suites, checkout flows and native Mermaid checks; temporary state only.`);
 } finally {
   for (const [key, value] of Object.entries(before)) {
     if (value === undefined) delete process.env[key]; else process.env[key] = value;

@@ -15,13 +15,6 @@ export const todoStyles = {
   done: { tone: "success", glyph: "✓", label: "Done" },
   canceled: { tone: "dim", glyph: "×", label: "Canceled" },
 } as const;
-export const pillWords: Record<string, Tone> = {
-  "Done": "success", "Passed": "success", "Fixed": "success", "Observed": "success",
-  "In progress": "accent", "Pending": "muted", "Skipped": "muted",
-  "Blocked": "error", "Failed": "error", "Needs you": "warning", "Decision": "warning",
-  "At risk": "warning", "Unverified": "warning", "Inferred": "muted",
-  "Destructive": "error", "Irreversible": "error",
-};
 
 /** Domain labels are plain text, not terminal control sequences. */
 export const cleanLabel = (value: string) => value.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ");
