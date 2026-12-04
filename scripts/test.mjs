@@ -87,13 +87,13 @@ try {
   const skills = loadSkills({ cwd: scratch, agentDir: env.PI_CODING_AGENT_DIR, skillPaths: [join(env.PI_CODING_AGENT_DIR, "skills")], includeDefaults: false });
   assert.deepEqual(skills.diagnostics, []);
   assert.equal(skills.skills.length, skillDirs.length);
-  for (const name of ["plan", "research", "herdr", "pi-session", "agy-review", "draft-pr", "peer-review", "to-linear", "implement", "mermaid"]) {
+  for (const name of ["plan", "research", "herdr", "pi-session", "agy-review", "draft-pr", "peer-review", "to-linear", "implement", "mermaid", "draft-skills"]) {
     const renamed = skills.skills.filter(skill => skill.name === name);
     assert.equal(renamed.length, 1, `Copied catalog exposes exactly one ${name} skill`);
     assert.equal(renamed[0].filePath, join(env.PI_CODING_AGENT_DIR, "skills", name, "SKILL.md"));
     assert.equal(renamed[0].disableModelInvocation, false);
   }
-  assert.ok(!skills.skills.some(skill => ["design", "codebase-design", "engineering", "open-pr", "linear-issues", "build"].includes(skill.name)), "Retired skills and the reference-only engineering bundle are not advertised as skills");
+  assert.ok(!skills.skills.some(skill => ["design", "codebase-design", "engineering", "open-pr", "linear-issues", "build", "writing-skills"].includes(skill.name)), "Retired skills and the reference-only engineering bundle are not advertised as skills");
   for (const relative of ["engineering/SKILL.md", "codebase-design/SKILL.md", "implement/references/code-changes.md", "implement/references/testing.md"]) {
     await assert.rejects(access(join(env.PI_CODING_AGENT_DIR, "skills", relative)), { code: "ENOENT" }, `Copied resources must not retain ${relative}`);
   }

@@ -1,9 +1,9 @@
 ---
-name: writing-skills
+name: draft-skills
 description: Creates and refines agent skills with concise prose, clear activation descriptions and actionable workflows. Use when asked to create a skill or revise a SKILL.md, its metadata or supporting files—not merely to use an existing skill.
 ---
 
-# Writing skills
+# Draft skills
 
 Create a focused skill an agent can follow and a maintainer can understand. Assume the agent is capable; include only context that changes its actions or decisions.
 

@@ -27,7 +27,7 @@ Portable agent skills and guidance, plus Pi-specific extensions and example sett
 | [review](core/skills/review/SKILL.md) | Review code changes and tests |
 | [to-linear](core/skills/to-linear/SKILL.md) | Turn plans into clear Linear projects and issues |
 | [walkthrough](core/skills/walkthrough/SKILL.md) | Explain behavior, architecture and changes |
-| [writing-skills](core/skills/writing-skills/SKILL.md) | Author and refine agent skills |
+| [draft-skills](core/skills/draft-skills/SKILL.md) | Author and refine agent skills |
 
 ## Pi extensions
 
