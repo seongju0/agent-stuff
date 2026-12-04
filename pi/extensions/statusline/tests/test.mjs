@@ -282,6 +282,17 @@ test("native editor spaces the top border while keeping cursor, mouse and app sh
 	spaced.onEscape = () => { escaped = true; };
 	spaced.handleInput("\x1b");
 	assert.ok(escaped, "native interrupt shortcut survives");
+	const render = Object.getOwnPropertyDescriptor(CustomEditor.prototype, "render");
+	const cached = Object.freeze(["top", "body"]);
+	try {
+		CustomEditor.prototype.render = () => cached;
+		for (let i = 0; i < 2; i++) {
+			assert.deepEqual(spaced.render(80), ["", "top", "", "body"], "spacing never mutates cached native output");
+		}
+	} finally {
+		if (render) Object.defineProperty(CustomEditor.prototype, "render", render);
+		else delete CustomEditor.prototype.render;
+	}
 	h.emit("session_shutdown");
 });
 

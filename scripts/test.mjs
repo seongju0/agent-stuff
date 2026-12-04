@@ -58,8 +58,12 @@ try {
   // Verify the current catalog through the optional example preferences.
   const { DefaultResourceLoader, SettingsManager } = await import(pathToFileURL(join(piRoot, "dist/index.js")));
   const exampleSettings = JSON.parse(await readFile(join(repo, "pi/settings.base.json"), "utf8"));
+  const exampleSettingsManager = SettingsManager.inMemory(exampleSettings);
+  assert.deepEqual(exampleSettingsManager.getNotices(), {
+    cacheMisses: true, cacheWarming: true, compactionCosts: true, reasoningDrops: true,
+  }, "Example preferences preserve all four enabled notices");
   const currentLoader = new DefaultResourceLoader({ cwd: scratch, agentDir: env.PI_CODING_AGENT_DIR,
-    settingsManager: SettingsManager.inMemory(exampleSettings), disabledBuiltinExtensions: ["mcp"],
+    settingsManager: exampleSettingsManager, disabledBuiltinExtensions: ["mcp"],
     noPromptTemplates: true, noThemes: true, noContextFiles: true });
   await currentLoader.reload();
   const current = currentLoader.getExtensions();

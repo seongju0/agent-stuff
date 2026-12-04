@@ -8,7 +8,7 @@ import { SPINNERS } from "./spinners.ts";
 // Keep native input, shortcuts, completion and loader; space around the top border.
 class SpacedEditor extends CustomEditor {
 	render(width: number): string[] {
-		const lines = super.render(width);
+		const lines = [...super.render(width)];
 		lines.splice(1, 0, "");
 		return ["", ...lines];
 	}
