@@ -5,6 +5,8 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { SelectList, Text, truncateToWidth, type SelectItem } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import { Value } from "typebox/value";
+import { NativeError, TaskCursors, bytes, fields, request, summary, type TaskNativeRequest } from "./native.ts";
 import { cleanLabel, statusCard, statusText, taskStyles } from "../lib/status-style.ts";
 import { apply, blockers, emptyState, loadState, saveState, sessionPath, statuses, type Input, type State, type Task } from "./state.ts";
 
@@ -70,6 +72,8 @@ export function registerSessionTasks(pi: ExtensionAPI) {
   let visibleKey: string | undefined;
   let uiContext: ExtensionContext | undefined;
   let board = emptyState();
+  const revisions = new Map<string, number>();
+  const cursors = new TaskCursors();
 
   function scope(ctx: ExtensionContext) {
     const id = ctx.sessionManager.getSessionId();
@@ -98,7 +102,7 @@ export function registerSessionTasks(pi: ExtensionAPI) {
     }));
   }
 
-  async function operate(ctx: ExtensionContext, input: Input, signal?: AbortSignal) {
+  async function operate<T = { tasks: (Task & { blockedBy: string[] })[]; storage: string | null }>(ctx: ExtensionContext, input: Input, signal?: AbortSignal, project?: (tasks: (Task & { blockedBy: string[] })[], revision: number) => T): Promise<T> {
     const target = scope(ctx); // Capture ownership before any await/session switch.
     // ponytail: one Pi writer per session; this queue is process-local. Add cross-process locking if sessions are shared.
     return withFileMutationQueue(target.key, async () => {
@@ -110,14 +114,19 @@ export function registerSessionTasks(pi: ExtensionAPI) {
         if (target.file) await saveState(target.file, result.state);
         else memory.set(target.key, result.state);
       }
+      const revision = (revisions.get(target.key) ?? 0) + (result.changed ? 1 : 0);
+      revisions.set(target.key, revision);
+      // Notifications must never turn a committed write into a reported failure.
+      if (result.changed) {
+        try { pi.events.emit("pi.task.native.changed.v1", { v: 1, sessionId: target.id, domain: "task", revision }); } catch {}
+      }
       if (visibleKey === target.key && uiContext?.sessionManager.getSessionId() === target.id) {
         board = result.state;
-        refreshWidget();
+        try { refreshWidget(); } catch {}
       }
-      return {
-        tasks: result.tasks.map(task => ({ ...structuredClone(task), blockedBy: blockers(result.state, task) })),
-        storage: target.file ?? null,
-      };
+      const tasks = result.tasks.map(task => ({ ...task, blockedBy: blockers(result.state, task) }));
+      if (project) return project(tasks, revision);
+      return { tasks: structuredClone(tasks), storage: target.file ?? null } as T;
     });
   }
 
@@ -132,7 +141,64 @@ export function registerSessionTasks(pi: ExtensionAPI) {
     uiContext = ctx;
     await operate(ctx, { action: "list" }); // External storage intentionally does not rewind with /tree.
   });
-  pi.on("session_shutdown", () => { memory.clear(); });
+  pi.on("session_shutdown", () => { uiContext = undefined; memory.clear(); cursors.clear(); });
+
+  pi.events.on("pi.task.native.request.v1", async (value: unknown) => {
+    let r: TaskNativeRequest;
+    try { r = request(value); } catch (error) {
+      // Validate correlation without reflecting malformed or oversized input.
+      const candidate = value as TaskNativeRequest;
+      try { r = request({ ...candidate, input: {} }); } catch { return; }
+      const oversized = error instanceof NativeError && error.code === "payload_too_large";
+      reply(r, undefined, new NativeError(oversized ? "payload_too_large" : "invalid_request", oversized ? "Task request exceeds 128 KiB" : "Invalid Task native request"));
+      return;
+    }
+    const ctx = uiContext; // Capture the owner before the first await, including queued writes.
+    try {
+      if (!ctx || ctx.mode !== "rpc" || process.env.HERDR_CHAT_HOST !== "1" || process.env.PI_SUBAGENT === "1") throw new NativeError("unavailable", "Native Tasks require the host parent RPC session");
+      if (ctx.sessionManager.getSessionId() !== r.sessionId) throw new NativeError("stale_session", "Task session changed");
+      const input = r.input;
+      if (r.action === "describe") {
+        fields(input, []);
+        reply(r, { version: 1, actions: ["describe", "list", "get", "dependencies", "create", "update"] });
+        return;
+      }
+      let result: unknown;
+      if (r.action === "create" || r.action === "update") {
+        fields(input, r.action === "create" ? ["subject", "description", "dependsOn"] : ["id", "subject", "description", "status", "dependsOn"]);
+        const operation = { ...input, action: r.action };
+        if (!Value.Check(parameters, operation)) throw new NativeError("invalid_request", "Invalid Task fields; check title, description, status and dependencies");
+        result = await operate(ctx, operation as Input, undefined, (tasks, revision) => ({ taskId: tasks[0].id, updatedAt: tasks[0].updatedAt, revision }));
+      } else {
+        if (!["list", "get", "dependencies"].includes(r.action)) throw new NativeError("invalid_request", "Unknown Task native action");
+        fields(input, r.action === "list" ? ["cursor", "limit"] : r.action === "get" ? ["id"] : ["id", "cursor", "limit"]);
+        if (r.action !== "list" && (typeof input.id !== "string" || !/^[1-9][0-9]*$/.test(input.id))) throw new NativeError("invalid_request", "Task id is required");
+        result = await operate(ctx, { action: "list" }, undefined, (tasks, revision) => {
+          const identity = `${r.sessionId}:${r.generation}:${revision}:${r.action}:${input.id ?? ""}`;
+          if (r.action === "list") {
+            const counts = Object.fromEntries(statuses.map(status => [status, tasks.filter(task => task.status === status).length]));
+            return cursors.page(sortedTasks({ tasks }).map(summary), input, identity, { revision, total: tasks.length, counts });
+          }
+          const task = tasks.find(task => task.id === input.id);
+          if (!task) throw new NativeError("not_found", "Task does not exist");
+          const blocked = new Set(task.blockedBy);
+          const dependencies = cursors.page(task.dependsOn.map(id => ({ id, blocked: blocked.has(id) })), r.action === "get" ? {} : input,
+            `${r.sessionId}:${r.generation}:${revision}:dependencies:${task.id}`, { revision, total: task.dependsOn.length, blockedCount: blocked.size });
+          const { revision: _revision, ...dependencyPage } = dependencies;
+          return r.action === "dependencies" ? dependencies : { revision, task: { ...summary(task), description: task.description }, dependencies: dependencyPage };
+        });
+      }
+      if (bytes(result) > 256 * 1024) throw new NativeError("payload_too_large", "Task result exceeds native page budget");
+      reply(r, result);
+    } catch (error) { reply(r, undefined, error); }
+  });
+
+  function reply(r: TaskNativeRequest, result?: unknown, error?: unknown) {
+    const { input: _input, ...identity } = r;
+    const response = error ? { ...identity, kind: "reply", ok: false, error: { code: error instanceof NativeError ? error.code : "invalid_request", message: String(error instanceof Error ? error.message.startsWith("Cannot read ") ? "Task storage cannot be read; repair it through its owner" : error.message : "Task operation failed").slice(0, 256) } }
+      : { ...identity, kind: "reply", ok: true, result };
+    try { pi.events.emit("pi.task.native.reply.v1", response); } catch {}
+  }
 
   pi.on("before_agent_start", async (_event, ctx) => {
     const result = await operate(ctx, { action: "list" });

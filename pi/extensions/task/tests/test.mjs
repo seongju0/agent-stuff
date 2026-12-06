@@ -1,6 +1,7 @@
 // Run from the repository root: npm test. Direct: node pi/extensions/task/tests/test.mjs
 // Uses Pi's real extension loader; no model calls or real task data.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,6 +12,7 @@ import { apply, blockers, emptyState, loadState, parseState, saveState, sessionP
 const directory = dirname(dirname(fileURLToPath(import.meta.url)));
 const packageRoot = process.env.PI_TEST_PACKAGE_ROOT ?? join(execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim(), "@earendil-works/pi-coding-agent");
 const { loadExtensions, createExtensionRuntime } = await import(pathToFileURL(join(packageRoot, "dist/core/extensions/loader.js")));
+const { createEventBus } = await import(pathToFileURL(join(packageRoot, "dist/core/event-bus.js")));
 const { initTheme } = await import(pathToFileURL(join(packageRoot, "dist/modes/interactive/theme/theme.js")));
 const themeModule = await import(pathToFileURL(join(packageRoot, "dist/modes/interactive/theme/theme.js")));
 const { visibleWidth } = await import(pathToFileURL(join(packageRoot, "node_modules/@earendil-works/pi-tui/dist/index.js")));
@@ -21,7 +23,8 @@ process.env.PI_CODING_AGENT_DIR = scratch;
 initTheme("dark", false);
 
 async function instance(id, persistent = true, mode = "print") {
-  const loaded = await loadExtensions([join(directory, "index.ts")], scratch, undefined, createExtensionRuntime());
+  const bus = createEventBus();
+  const loaded = await loadExtensions([join(directory, "index.ts")], scratch, bus, createExtensionRuntime());
   assert.deepEqual(loaded.errors, []);
   const extension = loaded.extensions[0];
   const widgets = new Map();
@@ -76,7 +79,7 @@ async function instance(id, persistent = true, mode = "print") {
     return result;
   };
   await emit({ type: "session_start", reason: "startup" });
-  return { ctx, tool, call, emit, widgets, warnings, selections, inputs, editors, stored, extension, switchTo: next => { id = next; stored.length = 0; } };
+  return { bus, ctx, tool, call, emit, widgets, warnings, selections, inputs, editors, stored, extension, switchTo: next => { id = next; stored.length = 0; } };
 }
 
 try {
@@ -212,6 +215,83 @@ try {
   }
   const legacy = { content: [{ type: "text", text: "Legacy result" }], details: {} };
   assert.equal(first.tool.renderResult(legacy, {}, themeModule.theme, {}).render(80).join("").trimEnd(), "Legacy result");
+
+  // Native operations exercise the real loader, closure operate(), queue and persistent state.
+  const oldHost = process.env.HERDR_CHAT_HOST;
+  const oldSubagent = process.env.PI_SUBAGENT;
+  process.env.HERDR_CHAT_HOST = "1";
+  delete process.env.PI_SUBAGENT;
+  try {
+    const owner = await instance("native-owner", true, "rpc");
+    const generation = randomUUID();
+    const changed = [];
+    owner.bus.on("pi.task.native.changed.v1", event => changed.push(event));
+    const native = (action, input = {}, overrides = {}) => new Promise(resolve => {
+      const id = randomUUID();
+      const off = owner.bus.on("pi.task.native.reply.v1", reply => { if (reply.id === id) { off(); resolve(reply); } });
+      owner.bus.emit("pi.task.native.request.v1", { v: 1, id, sessionId: "native-owner", generation, domain: "task", action, input, ...overrides });
+    });
+    assert.equal((await native("describe")).result.version, 1);
+    for (const input of [null, [], "not an object"]) assert.equal((await native("describe", input)).error.code, "invalid_request");
+    try {
+      owner.ctx.mode = "print";
+      assert.equal((await native("describe")).error.code, "unavailable", "native interface requires RPC mode");
+      owner.ctx.mode = "rpc";
+      process.env.PI_SUBAGENT = "1";
+      assert.equal((await native("describe")).error.code, "unavailable", "native interface rejects child runtimes");
+    } finally { owner.ctx.mode = "rpc"; delete process.env.PI_SUBAGENT; }
+    assert.equal((await native("create", { subject: "Native", description: "界".repeat(20000), extra: true })).error.code, "invalid_request");
+    assert.equal((await native("create", { subject: "Native", description: "Details" })).ok, true);
+    assert.equal(changed.length, 1);
+    assert.deepEqual(Object.keys((await native("update", { id: "1", subject: "Changed title" })).result).sort(), ["revision", "taskId", "updatedAt"]);
+    assert.equal((await owner.call({ action: "get", id: "1" })).tasks[0].description, "Details", "dirty-field update preserves untouched owner data");
+    await owner.call({ action: "create", subject: "Tool", description: "Tool change" });
+    assert.equal(changed.length, 3, "tool and native mutations share invalidation");
+    const emitOriginal = owner.bus.emit;
+    owner.bus.emit = (channel, data) => { if (channel === "pi.task.native.changed.v1") throw new Error("Synthetic notification transport failure"); return emitOriginal(channel, data); };
+    try {
+      assert.equal((await native("update", { id: "1", description: "Committed despite observer failure" })).ok, true);
+      assert.equal((await loadState(sessionPath(scratch, "native-owner"))).tasks[0].description, "Committed despite observer failure");
+    } finally { owner.bus.emit = emitOriginal; }
+    assert.equal((await native("update", { id: "2", dependsOn: ["1"], status: "completed" })).error.code, "invalid_request");
+    const firstPage = (await native("list", { limit: 1 })).result;
+    assert.equal(firstPage.items.length, 1);
+    assert.ok(firstPage.nextCursor);
+    assert.ok(!("description" in firstPage.items[0]));
+    assert.equal((await native("list", { cursor: firstPage.nextCursor })).result.items[0].id, "2");
+    await native("update", { id: "2", status: "cancelled" });
+    assert.equal((await native("list", { cursor: firstPage.nextCursor })).error.code, "cursor_reset");
+    assert.equal((await native("list", {}, { sessionId: "other" })).error.code, "stale_session");
+    const before = await readFile(sessionPath(scratch, "native-owner"), "utf8");
+    assert.equal((await native("update", { id: "1", dependsOn: Array.from({ length: 25000 }, (_, i) => String(i + 1)) })).error.code, "payload_too_large");
+    assert.equal(await readFile(sessionPath(scratch, "native-owner"), "utf8"), before);
+    // Seed a large valid file through the actual storage owner; reads remain bounded and dependencies are not truncated into replacements.
+    const tasks = Array.from({ length: 120 }, (_, i) => ({ id: String(i + 1), subject: `Long ${i}`, description: "界".repeat(20000), status: "pending", dependsOn: [], createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }));
+    tasks[119].dependsOn = tasks.slice(0, 119).map(t => t.id);
+    await saveState(sessionPath(scratch, "native-owner"), { version: 1, nextId: 121, tasks });
+    const large = (await native("list")).result;
+    assert.equal(large.items.length, 50);
+    assert.ok(Buffer.byteLength(JSON.stringify(large)) < 256 * 1024);
+    const detail = (await native("get", { id: "120" })).result;
+    assert.equal(detail.task.description.length, 20000);
+    assert.equal(detail.dependencies.items.length, 50);
+    assert.equal(detail.dependencies.total, 119);
+    const deps = (await native("dependencies", { id: "120", cursor: detail.dependencies.nextCursor })).result;
+    assert.equal(deps.items.length, 50);
+    assert.equal(deps.items[0].id, "51");
+    await native("update", { id: "120", dependsOn: [] });
+    assert.equal((await native("get", { id: "120" })).result.task.dependencyCount, 0);
+    // Queue capture: switching the context immediately after dispatch cannot redirect accepted writes.
+    const queued = native("update", { id: "1", subject: "Old owner only" });
+    owner.switchTo("native-next");
+    assert.equal((await queued).ok, true);
+    assert.equal((await loadState(sessionPath(scratch, "native-owner"))).tasks[0].subject, "Old owner only");
+    await assert.rejects(stat(sessionPath(scratch, "native-next")), { code: "ENOENT" });
+    await owner.emit({ type: "session_shutdown" });
+  } finally {
+    if (oldHost === undefined) delete process.env.HERDR_CHAT_HOST; else process.env.HERDR_CHAT_HOST = oldHost;
+    if (oldSubagent === undefined) delete process.env.PI_SUBAGENT; else process.env.PI_SUBAGENT = oldSubagent;
+  }
 
   // Corrupt existing data is never silently overwritten by tools.
   await writeFile(sessionPath(scratch, "session-a"), "{broken");

@@ -11,6 +11,7 @@ import { ChildRpc } from "./rpc.ts";
 import { writeContextReader, type ArtifactDelegation } from "./context.ts";
 import { captureStartup, checkExtensionFlags, managerFlagArgs, validateStartup, type Startup } from "./startup.ts";
 import { LiveTranscript, loadTranscript } from "./transcript.ts";
+import { registerNativeSubagents } from "./native.ts";
 import { SubagentViewer, sortedChildren, working, childStatus, costLabel, contextLabel, modelLabel, cleanLine } from "./viewer.ts";
 
 const ENTRY = "subagent-state";
@@ -59,6 +60,7 @@ export default function (pi: ExtensionAPI) {
   type Dialog = { child: Child; rpc: ChildRpc; epoch: number; run: Run | undefined; request: RpcExtensionUIRequest; received: number; controller: AbortController; release: () => void; cancelled: boolean; timer?: ReturnType<typeof setTimeout>; cancel: () => void };
   const dialogs: Dialog[] = [];
   let activeDialog: Dialog | undefined;
+  const native = registerNativeSubagents(pi, () => context, () => children);
 
   function publishLifecycle(phase?: "ready") {
     const ctx = context;
@@ -159,6 +161,7 @@ export default function (pi: ExtensionAPI) {
     return epoch === generation && context?.sessionManager.getSessionId() === child.snapshot.owner && children.get(child.snapshot.id) === child;
   }
   function refreshWidget() {
+    native.changed();
     viewer?.changed();
     const ctx = context;
     if (!ctx || ctx.mode !== "tui") return;
@@ -356,9 +359,10 @@ export default function (pi: ExtensionAPI) {
       if (!current(child, epoch)) return;
       if (event.type === "message_start" || event.type === "message_update" || event.type === "message_end" || event.type === "tool_execution_start" || event.type === "tool_execution_update" || event.type === "tool_execution_end") {
         child.live!.update(event);
+        native.event(child, event);
         viewer?.event(snapshot.id, event);
       }
-      if (event.type === "compaction_end" || event.type === "agent_settled") viewer?.refreshHistory(snapshot.id);
+      if (event.type === "compaction_end" || event.type === "agent_settled") { native.changed(child, true); viewer?.refreshHistory(snapshot.id); }
       if (event.type === "compaction_start" && child.snapshot.contextUsage) {
         child.snapshot.contextUsage = { ...child.snapshot.contextUsage, tokens: null, percent: null };
         refreshWidget();
@@ -467,6 +471,7 @@ export default function (pi: ExtensionAPI) {
   }
 
   async function cleanup(save: boolean) {
+    native.close();
     viewer?.close();
     viewer = undefined;
     cancelDialogs();

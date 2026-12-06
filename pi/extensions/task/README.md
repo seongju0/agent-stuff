@@ -25,6 +25,16 @@ Statuses: `pending`, `in_progress`, `completed`, `failed`, `cancelled`. Only com
 - `--no-session` uses memory only. Read-only operations do not create a task file.
 - Writes use private temporary files and atomic replacement. Invalid files are reported, never silently reset.
 
+## Cooperating native host
+
+The optional version-1 native interface lets a cooperating host read/edit Tasks without a model turn. It requires `HERDR_CHAT_HOST=1`, a parent RPC context and a matching companion; missing counterparts remain unavailable. It does not install or configure a host.
+
+`pi.task.native.request.v1` accepts closed `{v:1,id,sessionId,generation,domain:"task",action,input}` envelopes. IDs/generation are UUIDs; the captured session must match the active parent. The owner explicitly emits correlated `pi.task.native.reply.v1` records, not an event-emitter return value. Actions are `describe`, `list`, `get`, `dependencies`, `create`, `update`; no delete/execute. Inputs fit 128 KiB UTF-8 JSON before effects. Mutations use the existing schema, rules and file queue, capture ownership before awaiting, and return only `{taskId,updatedAt,revision}`.
+
+Lists omit descriptions/dependency arrays. List/dependency pages contain at most 50 rows and 256 KiB JSON; `get` includes the full bounded description and first dependency page. Owner-issued cursors bind session, host generation, revision and position; changed revisions return `cursor_reset`. Dependency replacement still means the **complete** set: a host must finish same-revision pagination before ordinary dependency editing, or explicitly clear with `[]`. Native editors submit only changed fields and confirm cancellation before dispatch; the owner opens no nested dialog. A transport timeout after dispatch is not permission to replay a mutation—read back first.
+
+Successful writes from native, tool and TUI callers emit `pi.task.native.changed.v1` with session ID and increasing revision. Notification failure cannot change committed success. Reads do not advance revision. Storage and ordinary tool/TUI result shapes remain unchanged.
+
 ## Check
 
 ```sh

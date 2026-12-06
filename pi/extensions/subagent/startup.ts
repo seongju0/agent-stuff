@@ -55,7 +55,14 @@ export async function captureStartup(): Promise<Startup> {
     if (parsed[key]) resourceArgs.push(flag);
   }
   for (const [key, flag] of [["extensions", "--extension"], ["skills", "--skill"], ["promptTemplates", "--prompt-template"]] as const) {
-    for (const value of parsed[key] ?? []) resourceArgs.push(flag, paths.isLocalPath(value) ? paths.resolvePath(value, startupCwd) : value);
+    for (const value of parsed[key] ?? []) {
+      const resolved = paths.isLocalPath(value) ? paths.resolvePath(value, startupCwd) : value;
+      const marker = process.env.HERDR_CHAT_NATIVE_EXTENSION;
+      // Exclude only this host's explicitly marked local companion. Same-basename user resources survive.
+      if (key === "extensions" && process.env.HERDR_CHAT_HOST === "1" && marker && paths.isLocalPath(value) && paths.isLocalPath(marker)
+        && resolved === paths.resolvePath(marker, startupCwd)) continue;
+      resourceArgs.push(flag, resolved);
+    }
   }
   return validateStartup({ version: 2, resourceArgs });
 }

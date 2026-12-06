@@ -15,6 +15,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const directory = dirname(fileURLToPath(import.meta.url));
 const root = process.env.PI_TEST_PACKAGE_ROOT || join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), '@earendil-works/pi-coding-agent');
 const { loadExtensions, createExtensionRuntime, clearExtensionCache } = await import(pathToFileURL(join(root, 'dist/core/extensions/loader.js')));
+const { createEventBus } = await import(pathToFileURL(join(root, 'dist/core/event-bus.js')));
 const { visibleWidth, stripTerminalSequences, getKeybindings } = await import(pathToFileURL(join(root, 'node_modules/@earendil-works/pi-tui/dist/index.js')));
 const themes = await import(pathToFileURL(join(root, 'dist/modes/interactive/theme/theme.js')));
 themes.initTheme('light', false);
@@ -34,7 +35,8 @@ async function instance({ id = `parent-${instances.length}`, branch = [], flag, 
   const runtime = createExtensionRuntime();
   const state = { id, branch: structuredClone(branch), reports: [], queue: [], busy: false, warnings: [], widgets: new Map([['task', 'untouched task'], ['todo', 'untouched todo'], ['physical-model-usage', 'untouched model usage']]), widgetUpdates: 0, renderRequests: 0, customCalls: 0 };
   runtime.appendEntry = (customType, data) => state.branch.push({ type: 'custom', id: `entry-${++entryId}`, customType, data: structuredClone(data) });
-  const loaded = await loadExtensions([entry], scratch, undefined, runtime);
+  const bus = createEventBus();
+  const loaded = await loadExtensions([entry], scratch, bus, runtime);
   assert.deepEqual(loaded.errors, []);
   const extension = loaded.extensions[0];
   if (flag) runtime.flagValues.set('subagent-model', flag);
@@ -86,7 +88,7 @@ async function instance({ id = `parent-${instances.length}`, branch = [], flag, 
     else void record(message);
   };
   const call = async (params, signal) => extension.tools.get('subagent').definition.execute('call', params, signal, undefined, ctx);
-  const item = { state, ctx, extension, call, emit, record, async drain() { for (const message of state.queue.splice(0)) await record(message); } };
+  const item = { state, ctx, bus, extension, call, emit, record, async drain() { for (const message of state.queue.splice(0)) await record(message); } };
   instances.push(item);
   await emit({ type: 'session_start', reason: 'startup' });
   return item;
@@ -1188,6 +1190,47 @@ export default async function (pi: ExtensionAPI) {
   assert.equal((await snapshot(savedTrace, traced.id)).latest.outcome, 'completed', 'missing file is a local viewer error, not an execution failure');
   savedInspector.key('\x1b'); await savedInspector.pending;
 
+  // Native inspector follows real child events but never asks the shared RPC for full history.
+  const previousHost = process.env.HERDR_CHAT_HOST;
+  process.env.HERDR_CHAT_HOST = '1';
+  try {
+    const nativeParent = await instance({ mode: 'rpc' }); nativeParent.state.busy = true;
+    const nativeChild = (await nativeParent.call({ action: 'spawn', name: 'native-stream', message: 'transcript-hold' })).details;
+    await until(async () => (await logs()).some(row => row.child === nativeChild.id && row.type === 'transcript-stage' && row.stage === 0));
+    const generation = randomUUID(), watchToken = randomUUID(), lease = { childId: nativeChild.id, watchToken };
+    const native = (action, input = {}) => new Promise(resolve => {
+      const id = randomUUID();
+      const off = nativeParent.bus.on('pi.subagent.native.reply.v1', reply => { if (reply.id === id) { off(); resolve(reply); } });
+      nativeParent.bus.emit('pi.subagent.native.request.v1', { v: 1, id, sessionId: nativeParent.state.id, generation, domain: 'subagent', action, input });
+    });
+    assert.equal((await native('watch', lease)).ok, true);
+    const read = async () => { const response = await native('page', lease); assert.equal(response.ok, true, JSON.stringify(response)); return response.result; };
+    assert.match(JSON.stringify(await read()), /INDEXED_TEXT/);
+    await stage(nativeChild.id, 1);
+    assert.match(JSON.stringify(await read()), /LIVE_DELTA/);
+    await stage(nativeChild.id, 2);
+    const pending = await read();
+    assert.match(JSON.stringify(pending), /AUTHORITATIVE_END|AUTHORITATIVE_MESSAGE/);
+    assert.match(JSON.stringify(pending), /replacement partial/);
+    assert.doesNotMatch(JSON.stringify(pending), /obsolete partial/);
+    await stage(nativeChild.id, 3);
+    const completedTools = await read();
+    assert.match(JSON.stringify(completedTools), /FINAL_TOOL_OUTPUT/);
+    assert.match(JSON.stringify(completedTools), /FAILED_TOOL_OUTPUT/);
+    assert.doesNotMatch(JSON.stringify(completedTools), /omitted-base64/);
+    const output = completedTools.items.find(row => row.tool?.output?.includes('FINAL_TOOL_OUTPUT'));
+    const detail = await native('detail', { ...lease, snapshotId: completedTools.snapshotId, entryRef: output.detail.toolOutput.entryRef, field: 'toolOutput' });
+    assert.equal(detail.ok, true); assert.match(detail.result.text, /FINAL_TOOL_OUTPUT/);
+    await stage(nativeChild.id, 4);
+    await until(async () => (await snapshot(nativeParent, nativeChild.id)).latest.outcome === 'completed');
+    const nativeSummary = (await native('list')).result.items.find(row => row.id === nativeChild.id);
+    assert.equal(nativeSummary.runOutcome, 'completed'); assert.equal(nativeSummary.deliveryState, 'queued');
+    assert.equal((await logs()).filter(row => row.child === nativeChild.id && ['get_entries', 'get_tree'].includes(row.command?.type)).length, 0);
+    await native('unwatch', { watchToken });
+    assert.equal((await snapshot(nativeParent, nativeChild.id)).state, 'idle');
+    await nativeParent.drain(); await stopAll(nativeParent);
+  } finally { if (previousHost === undefined) delete process.env.HERDR_CHAT_HOST; else process.env.HERDR_CHAT_HOST = previousHost; }
+
   // Real installed CLI/SDK path. Only model streaming is synthetic; child and
   // grandchild processes run the actual manager, resource loader and RPC implementation.
   const oldAgentDir = process.env.PI_CODING_AGENT_DIR;
@@ -1729,3 +1772,4 @@ export default function(pi) {
   Object.assign(process.env, originalEnv);
   await rm(scratch, { recursive: true, force: true });
 }
+await import('./native-test.mjs');
