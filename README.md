@@ -20,6 +20,7 @@ Portable agent skills and guidance, plus Pi-specific extensions and example sett
 | [herdr](core/skills/herdr/SKILL.md) | Use Herdr Core for terminal and session work |
 | [implement](core/skills/implement/SKILL.md) | Implement and verify an approved change |
 | [mermaid](core/skills/mermaid/SKILL.md) | Author and repair chosen Mermaid diagrams |
+| [orchestrate](core/skills/orchestrate/SKILL.md) | Coordinate explicitly designated managers and named interactive workstreams |
 | [peer-review](core/skills/peer-review/README.md) | Review a pull request |
 | [pi-session](core/skills/pi-session/SKILL.md) | Start an interactive Pi session and hand off work |
 | [plan](core/skills/plan/SKILL.md) | Produce a codebase-verified implementation plan |
@@ -36,6 +37,7 @@ Portable agent skills and guidance, plus Pi-specific extensions and example sett
 | [continue](pi/extensions/continue) | Idle-only continue shortcut |
 | [move](pi/extensions/move/README.md) | Move a saved session to another directory |
 | [no-sleep](pi/extensions/no-sleep/README.md) | Keep macOS awake during runs |
+| [orchestration](pi/extensions/orchestration/README.md) | Persistent logical manager, worker and report references |
 | [statusline](pi/extensions/statusline/README.md) | Git, model, context and cache footer |
 | [subagent](pi/extensions/subagent/README.md) | Parent-owned background workers |
 | [task](pi/extensions/task/README.md) | Session-local task board |

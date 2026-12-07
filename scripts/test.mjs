@@ -51,6 +51,11 @@ try {
   const taskExt = loaded.extensions.filter(extension => extension.tools.has("task"));
   assert.equal(taskExt.length, 1);
   assert.equal(basename(dirname(taskExt[0].path)), "task");
+  const orchestrationExt = loaded.extensions.filter(extension => extension.tools.has("orchestration"));
+  assert.equal(orchestrationExt.length, 1);
+  assert.equal(basename(dirname(orchestrationExt[0].path)), "orchestration");
+  assert.equal(loaded.extensions.filter(extension => extension.commands.has("orchestrate")).length, 1);
+  assert.equal(loaded.extensions.filter(extension => extension.tools.has("subagent")).length, 1);
   assert.ok(!loaded.extensions.some(extension => basename(dirname(extension.path)) === "todo"));
   assert.ok(!loaded.extensions.some(extension => extension.commands.has("skills")), "Copied catalog does not register the retired skill-updater command");
   console.log(`PASS: all ${extensions.length} copied Pi extension entry points load through Pi discovery; support files are not extensions.`);
@@ -87,7 +92,7 @@ try {
   const skills = loadSkills({ cwd: scratch, agentDir: env.PI_CODING_AGENT_DIR, skillPaths: [join(env.PI_CODING_AGENT_DIR, "skills")], includeDefaults: false });
   assert.deepEqual(skills.diagnostics, []);
   assert.equal(skills.skills.length, skillDirs.length);
-  for (const name of ["plan", "research", "herdr", "pi-session", "agy-review", "draft-pr", "peer-review", "to-linear", "implement", "mermaid", "draft-skills"]) {
+  for (const name of ["plan", "research", "herdr", "pi-session", "agy-review", "draft-pr", "peer-review", "to-linear", "implement", "mermaid", "draft-skills", "orchestrate"]) {
     const renamed = skills.skills.filter(skill => skill.name === name);
     assert.equal(renamed.length, 1, `Copied catalog exposes exactly one ${name} skill`);
     assert.equal(renamed[0].filePath, join(env.PI_CODING_AGENT_DIR, "skills", name, "SKILL.md"));
