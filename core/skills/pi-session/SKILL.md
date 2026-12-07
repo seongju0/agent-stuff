@@ -16,7 +16,9 @@ Open a fresh, user-requested interactive Pi session, then hand it the requested 
 
 ## Launch interactively
 
-Read installed `pi --help` for current flags. Default argv is `["pi"]`; with an initial task, use `["pi", "--", "<prepared first task>"]`. Construct a real JSON argument array so whitespace, quotes and shell metacharacters stay data. A trusted explicitly resolved Pi executable can replace `pi` if the Core launch environment cannot find it; verify the executable instead of copying an old Node/asdf path from session history.
+Read installed `pi --help` for current flags. Default argv is `["pi"]`. With an initial task, create a unique task-specific directory under `/tmp` (mode `0700`) and write the complete first-task text to a UTF-8 file inside it (mode `0600`). Use Pi's native file input: `["pi", "@/absolute/tmp/path/first-task.txt"]`. The `@` and absolute path are one argument. Do not put the full task in argv, interpolate it into shell code, or pipe it to Pi: large inline arguments have reproducibly caused startup SIGKILL on the observed host, and piped stdin changes interactive behavior. File input keeps argv short without changing the task's scope or permissions.
+
+Construct a real JSON argument array so paths stay data. A trusted explicitly resolved Pi executable can replace `pi` if the Core launch environment cannot find it; verify the executable instead of copying an old Node/asdf path from session history. The temporary file is transport for this authorized first task, not a durable project document or a new source of permission. Keep secrets and unrelated transcript material out of it.
 
 Do not add print/JSON/RPC mode, continue/resume/fork/session flags, model/agent-directory overrides, permission bypasses or `--approve` by default. Honor explicit model/name choices; otherwise use normal Pi settings. Project trust prompts require the user's decision, not automatic approval. Preserve normal extension, skill and Context discovery rather than installing a second agent config or copying credentials.
 
@@ -24,7 +26,9 @@ Launch that argv with `tab.new` using the shared placement reference.
 
 Capture the returned terminal, pane, tab and space IDs, then verify actual placement and startup through read-only layout/Core inspection. If requested, record the Pi session ID/path when Pi exposes it; never confuse it with the Core terminal ID. Report partial failures and retain exact IDs. Do not retry an uncertain launch, run a shell recovery command, approve a dialog, or start another copy without first establishing what actually happened.
 
-If a first task was included in argv, **do not send it again**. If the user explicitly wanted bare Pi first and then supplied instructions, use `hc wait <terminal>` and inspect readiness before one `hc send <terminal> "$message"`. Wait/status alone does not prove the task was delivered or completed; inspect output/turn progression and the child's report. No sleep/poll loops.
+If an initial task was supplied through `@file`, **do not send it again**. Verify that Pi ingested the task through actual turn progression or the child's acknowledgment, including the requested Context attachment/source result. Preserve the file and exact resource IDs on uncertain startup; do not delete the only recoverable handoff or retry blindly. Once ingestion is confirmed, remove only this task's temporary file and directory. The native session transcript, not the temporary file, retains the conversation.
+
+If the user explicitly wanted bare Pi first and then supplied instructions, use `hc wait <terminal>` and inspect readiness before one `hc send <terminal> "$message"`. Wait/status alone does not prove the task was delivered or completed; inspect output/turn progression and the child's report. No sleep/poll loops.
 
 ## First-task contract
 
