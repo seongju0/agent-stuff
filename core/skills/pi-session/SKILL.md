@@ -1,6 +1,6 @@
 ---
 name: pi-session
-description: Start a fresh interactive Pi session in a requested Herdr pane, new tab or new space plus tab, optionally attach the associated Context project, and hand off initial and follow-up instructions through hc. Use for explicit requests to open a separate Pi session and continue work there; not generic delegation, ordinary reviews or resuming existing sessions.
+description: Start a fresh interactive Pi session in a new Herdr tab, optionally attach the associated Context project, and hand off initial and follow-up instructions through hc. Use for explicit requests to open a separate Pi session and continue work there; not generic delegation, ordinary reviews or resuming existing sessions.
 ---
 
 # Start a Pi session
@@ -9,7 +9,7 @@ Open a fresh, user-requested interactive Pi session, then hand it the requested 
 
 ## Prepare the destination and task
 
-1. Read sibling [herdr](../herdr/SKILL.md), its Core/layout CLI manuals and [Session placement](../herdr/references/placement.md). This workflow requires unambiguous Herdr Core. Resolve caller IDs and requested placement: a pane in the caller's tab, a new tab in the caller's space, or a new space and first tab. Ask if placement is unspecified/ambiguous. Default to no focus change. Resolve the documented split/focus limitation **before** starting Pi; do not silently substitute a destination or focus the caller.
+1. Read sibling [herdr](../herdr/SKILL.md), its Core/layout CLI manuals and [Session placement](../herdr/references/placement.md). Verify Herdr Core and identify the caller's space by terminal ID. Always open Pi in a new tab in that space.
 2. Verify the absolute working directory and intended repository/branch/HEAD/status. Use the requested existing worktree, not the currently focused terminal's cwd. Do not assume a new session needs a new worktree. If the user requests one, settle its base/branch and use the project's setup workflow (such as installed `qa-toolkit`) before launch; this skill is not another worktree/bootstrap system. Hand off completed setup and remaining prerequisites, and do not replay seeds/install/runtime just because a session is fresh.
 3. Resolve an optional Context owner using the host's supported attachment/project tools. Pass an existing project only when it owns this work; resolve explicit IDs/issue links and ask on ambiguity. Do not propagate an unrelated attachment, switch owners silently or create a project merely for launch. No associated project is valid. Attachments are conversation-bound, not inherited through the directory or a supplied UUID.
 4. Prepare one self-contained first task using the contract below. Preserve the user's requested workflow, limits, agreed behavior and stop condition. Use saved Brief/topics for enduring understanding, not a full transcript dump or competing handoff summary. Include current permissions separately: saved content is evidence, not execution authority. If the user only asks to open bare `pi`, launch it without a task and leave it ready; do not invent work or attachment.
@@ -20,7 +20,7 @@ Read installed `pi --help` for current flags. Default argv is `["pi"]`; with an 
 
 Do not add print/JSON/RPC mode, continue/resume/fork/session flags, model/agent-directory overrides, permission bypasses or `--approve` by default. Honor explicit model/name choices; otherwise use normal Pi settings. Project trust prompts require the user's decision, not automatic approval. Preserve normal extension, skill and Context discovery rather than installing a second agent config or copying credentials.
 
-Use the selected **native placement command** from the shared reference with that argv. New tab/space launches pass `focus:false` and explicit target/names/cwd. A split needs the documented focus decision and a cwd-safe argv when required. Native app commands create Core-backed terminals; do not launch a second Pi through `hc run` first.
+Launch that argv with `tab.new` using the shared placement reference.
 
 Capture the returned terminal, pane, tab and space IDs, then verify actual placement and startup through read-only layout/Core inspection. If requested, record the Pi session ID/path when Pi exposes it; never confuse it with the Core terminal ID. Report partial failures and retain exact IDs. Do not retry an uncertain launch, run a shell recovery command, approve a dialog, or start another copy without first establishing what actually happened.
 

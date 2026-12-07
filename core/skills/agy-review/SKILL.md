@@ -1,6 +1,6 @@
 ---
 name: agy-review
-description: Launch a fresh interactive Antigravity (agy) reviewer in a requested Herdr pane, tab or space, optionally attach the associated Context project, and collect its review through hc. Use when asked to start an AGY review session or obtain an AGY second opinion; not for ordinary in-process reviews or generic delegation.
+description: Launch a fresh interactive Antigravity (agy) reviewer in a new Herdr tab, optionally attach the associated Context project, and collect its review through hc. Use when asked to start an AGY review session or obtain an AGY second opinion; not for ordinary in-process reviews or generic delegation.
 ---
 
 # AGY review session
@@ -75,13 +75,13 @@ Leave the interactive session/pane open for follow-up. Do not start more agents.
 
 Use concrete permissions, not just “read-only”: writing the review report is allowed; running tests is not enabled by default. If broader checks were requested, state their exact effects and applicable runtime/QA prerequisites instead. Never pass `--dangerously-skip-permissions` to remove approval gates.
 
-## Launch without stealing focus
+## Launch in a new tab
 
-Read [Session placement](../herdr/references/placement.md) and resolve the destination/focus policy **before launch**. Preserve a requested same-tab pane, new tab or new space. Default to no focus/navigation change. The current native API supports this for new tabs/spaces, but not a guaranteed non-focusing split; for that conflict ask whether the user accepts a focus-changing pane or prefers a non-focusing tab. Do not silently substitute placement, focus the caller first, or focus-and-restore.
+Read [Session placement](../herdr/references/placement.md) and open the reviewer in a new tab in the caller's space.
 
 Use installed `agy --help` to verify interactive flags. Do not select a model, agent, execution mode or saved conversation unless requested. AGY's `--project` selects its workspace, **not the Context project**; never pass a Context UUID to it.
 
-Build argv as `["agy", "--prompt-interactive", "<prepared first task>"]`, with the task as one argument, never executable shell text. Use the selected native placement command from the shared reference, including explicit folder and destination IDs/names. For an accepted split, use the reference's cwd-safe wrapper if required. Native layout commands start the Core-backed terminal directly; do not also start a copy via `hc run` or use focus-dependent `terminal.keep`.
+Build argv as `["agy", "--prompt-interactive", "<prepared first task>"]`, with the task as one argument, never executable shell text. Launch it with `tab.new` using the shared reference.
 
 This starts a fresh interactive conversation with its initial task. Do not use print mode, `--continue` or `--conversation`. Capture all returned IDs and verify placement, selected state and startup through read-only layout/`hc get`/`hc read` inspection. A timeout or partial failure can leave a live session: inspect existing IDs/state before recovery, never blindly launch again or resend the initial task.
 

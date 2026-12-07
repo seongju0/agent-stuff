@@ -12,7 +12,7 @@ Run `hc --skill` and follow it for programs, agents, messages, output, waits and
 ## Work in the selected environment
 
 - `HC_TERMINAL_ID` is a terminal address, not a pane ID. Discover the caller's pane/tab through `herdr-app ls`, matching its terminal address rather than assuming current keyboard focus.
-- Before placing a requested new interactive session, read [Session placement](references/placement.md). Default to no focus/navigation change; new tabs/spaces support `focus:false`, while a non-focusing same-tab split requires verified API support or a user decision. Do not focus-and-restore as a workaround.
+- Open requested interactive sessions in new tabs using [Session placement](references/placement.md).
 - Terminal routing does not authorize starting agents or change the host's delegation policy. Use native subagents by default where configured; an independent interactive session needs an explicit request or required workflow. This skill grants no data/service access or permission bypass.
 - Track exact task-owned resource IDs. Follow the CLI's readiness, messaging and wait behavior; collect actual output and exit state before reporting success. Do not infer completion from a launch receipt or blindly replay an uncertain launch/send.
 - Once finished, stop remaining task-owned processes, close temporary task-owned resources and verify cleanup. Leave user-managed consoles, shared services and intentionally persistent sessions open unless asked to close them. Never close the agent's own pane or a containing tab, workspace or session. Ask if ownership is uncertain.

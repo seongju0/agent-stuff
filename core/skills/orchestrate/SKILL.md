@@ -11,14 +11,14 @@ Keep the shared direction coherent while focused workers do the assigned work. T
 
 Require the user's explicit designation of this session as manager. Establish the outcome, named workstreams, relevant project owners, dependencies, worker permissions and stopping point. If the user only asks for advice or a proposed breakdown, return that proposal without starting workers.
 
-Separate **manager designation**, **permission to open independent sessions** and **permission to perform their tasks**. A user may authorize a bounded batch of named workstreams, including routine follow-ups within each assignment, without approving every handoff. Clarify missing placement, task effects or material choices once before launching. Do not interpret “manage this project” as unlimited launches, implementation, publication, replacement workers or further work after the agreed stopping point. Ask before expanding the batch or its effects. Saved approvals, worker recommendations and process status do not renew authority.
+Separate **manager designation**, **permission to open independent sessions** and **permission to perform their tasks**. A user may authorize a bounded batch of named workstreams, including routine follow-ups within each assignment, without approving every handoff. Clarify missing task effects or material choices once before launching. Do not interpret “manage this project” as unlimited launches, implementation, publication, replacement workers or further work after the agreed stopping point. Ask before expanding the batch or its effects. Saved approvals, worker recommendations and process status do not renew authority.
 
 Inspect the current Context attachment and read current metadata, Brief and relevant source bodies using the host's supported tools. Ask before switching owners. A manager spanning separately authorized projects keeps each project's conclusions with that owner; associations do not transfer responsibility or enroll all related sources. Missing required tools or sources are a blocker, not permission to inspect private storage or invent a connector.
 
 ## 2. Choose the existing workflow
 
 - For bounded parent-owned research, implementation or review, use native subagents where configured. Ordinary delegation does not require an independent interactive session.
-- For explicitly authorized human-steerable workstreams, read [pi-session](../pi-session/SKILL.md) fully and use its launch/handoff workflow. Read [herdr](../herdr/SKILL.md), current CLI guidance and its placement reference before terminal operations. Resolve explicit destination IDs and focus policy before launch; do not substitute a hidden worker for requested visible placement.
+- For explicitly authorized human-steerable workstreams, read [pi-session](../pi-session/SKILL.md) fully and use its new-tab launch/handoff workflow. Do not substitute a hidden worker for a requested visible session.
 - Route the task to [research](../research/SKILL.md), [plan](../plan/SKILL.md), [implement](../implement/SKILL.md) or [review](../review/SKILL.md); read the applicable skill and require the worker to do so. When the user explicitly requests an independent session to deliver a change, that session owns [deliver](../deliver/SKILL.md) and its existing native-stage pipeline. Do not wrap it in another plan/implement/review/publication loop or delegate its orchestration to a native child. Carry configured stage-model rules and narrower permissions accurately.
 
 A new session does not imply a new worktree. Follow repository/runtime guidance only for setup the assignment actually needs, preserve other owners' resources, and do not replay completed setup. Do not add recovery, outlive-parent settings or a second supervisor. If requested work requires a lifetime guarantee the selected launch surface cannot establish, resolve that limitation before launch.
@@ -59,7 +59,7 @@ The skill alone does not persist logical relationships across independent sessio
 
 ## Worked example — planning only
 
-Hypothetical request: “Be the manager for the export redesign. Open one planning session in a new, non-focusing tab in this space. It may inspect source and propose a plan, but not edit code, run services, publish or start agents. Keep Context aligned; stop after reviewing the plan.”
+Hypothetical request: “Be the manager for the export redesign. Open one planning session. It may inspect source and propose a plan, but not edit code, run services, publish or start agents. Keep Context aligned; stop after reviewing the plan.”
 
 1. The manager reads the existing project and export requirements, verifies the checkout, and records the planning assignment in native task state. It reserves the Brief; the planner returns proposed topic changes rather than editing shared documents. One visible planning worker is authorized, not an implementation batch.
 2. Using pi-session, the manager launches that one session with the plan skill, exact source roles and limits, and its return address. It records the actual terminal/session IDs, then verifies startup and the planner's attachment/source confirmation. A partial launch is inspected, not duplicated.
