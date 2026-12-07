@@ -93,6 +93,11 @@ async function instance({ id = `parent-${instances.length}`, branch = [], flag, 
   await emit({ type: 'session_start', reason: 'startup' });
   return item;
 }
+function handoffEligibility(parent, { version = 1, sessionId = parent.state.id } = {}) {
+  let answer;
+  parent.bus.emit('subagent:handoff-eligibility', { version, sessionId, reply: value => { answer = value; } });
+  return answer;
+}
 async function legacySnapshot(owner, name, { web = false, mcpServers = [], contextRead } = {}) {
   const id = randomUUID();
   const childDirectory = join(process.env.PI_CODING_AGENT_DIR, 'subagents', owner, id);
@@ -131,6 +136,9 @@ try {
   await writeFile(process.env.TEST_SUBAGENT_LOG, '');
   process.argv[1] = join(directory, 'fake-pi.mjs');
   const parent = await instance();
+  assert.deepEqual(handoffEligibility(parent), { version: 1, sessionId: parent.state.id, eligible: true });
+  assert.equal(handoffEligibility(parent, { version: 2 }), undefined, 'unsupported requester gets no owner answer');
+  assert.equal(handoffEligibility(parent, { sessionId: 'stale-owner' }), undefined, 'never answer for a different parent');
   assert.equal(parent.state.widgets.has('subagent'), false, 'empty sessions have no subagent widget');
   const emptyInspector = inspect(parent);
   assert.match(emptyInspector.screen(), /No subagents in this session/);
@@ -148,6 +156,18 @@ try {
   const resumedWorker = await instance({ branch: [{ type: 'custom', customType: 'rex-research-worker', data: { sessionId: 'resumed-worker' } }] });
   await assert.rejects(resumedWorker.call({ action: 'spawn', name: 'nested', message: 'not allowed' }), /Research workers cannot/);
   assert.equal((await logs()).length, 0, 'worker restrictions run before any RPC process launch');
+  const startingOwner = await instance();
+  process.env.TEST_SUBAGENT_READY_DELAY = '200';
+  const startHeld = startingOwner.call({ action: 'spawn', name: 'starting-handoff', message: 'hold' });
+  await until(async () => (await logs()).some(line => line.type === 'launch'), 'child RPC process starts');
+  const startingChildren = (await startingOwner.call({ action: 'status' })).details;
+  assert.equal(startingChildren[0].state, 'starting');
+  assert.equal(handoffEligibility(startingOwner).eligible, false, 'starting RPC is not eligible before the ready handshake');
+  await startHeld;
+  delete process.env.TEST_SUBAGENT_READY_DELAY;
+  await stopAll(startingOwner);
+  // Keep the existing fixture assertions below scoped to their own child.
+  await writeFile(process.env.TEST_SUBAGENT_LOG, '');
   const firstReceipt = await parent.call({ action: 'spawn', name: 'reader', message: 'before-acceptance' });
   const first = firstReceipt.details;
   assert.equal(first.accepted, true);
@@ -164,6 +184,7 @@ try {
   await until(async () => (await snapshot(parent, first.id)).sessionCost === 0.02, 'first assignment session cost');
   assert.deepEqual(parent.state.reports[0].options, { triggerTurn: true, deliverAs: 'followUp' });
   assert.equal((await snapshot(parent, first.id)).latest.delivery, 'delivered');
+  assert.equal(handoffEligibility(parent).eligible, false, 'a live idle RPC child still belongs to this parent');
   assert.equal((await snapshot(parent, first.id)).model, 'test/chosen');
   assert.equal((await snapshot(parent, first.id)).thinkingLevel, 'high');
   const firstLaunch = (await logs()).find((line) => line.type === 'launch');
@@ -188,6 +209,7 @@ try {
   await until(async () => (await snapshot(parent, first.id)).sessionCost === 0.04, 'send accumulates session cost rather than replacing it');
   await parent.call({ action: 'stop', id: first.id });
   assert.equal((await snapshot(parent, first.id)).state, 'closed');
+  assert.equal(handoffEligibility(parent).eligible, true, 'closed historical children alone permit handoff');
   await parent.call({ action: 'send', name: 'reader', message: 'remember conversation' });
   await until(() => parent.state.reports.length === 3);
   assert.match(parent.state.reports.at(-1).message.content, /Assignment 3/, 'stop/reopen keeps history');
@@ -218,6 +240,7 @@ try {
   await until(async () => (await logs()).some((line) => line.child === held.id && line.type === 'artifact-written'));
   assert.match(await readFile(join(held.directory, 'requested-report.md'), 'utf8'), /before settlement/);
   assert(!parent.state.reports.some((item) => item.message.details.childId === held.id), 'an artifact is not a completion signal');
+  assert.equal(handoffEligibility(parent).eligible, false, 'active children refuse handoff');
   heldController.abort();
   assert.equal((await snapshot(parent, held.id)).state, 'running', 'parent abort after acceptance leaves child working');
   await assert.rejects(parent.call({ action: 'send', id: held.id, message: 'overlap' }), /busy/);
@@ -225,6 +248,7 @@ try {
   await until(() => parent.state.reports.some((item) => item.message.details.childId === other.id));
   assert.equal((await snapshot(parent, other.id)).latest.delivery, 'queued');
   const stopping = parent.call({ action: 'stop', id: held.id });
+  assert.equal(handoffEligibility(parent).eligible, false, 'stopping is not closed');
   await assert.rejects(parent.call({ action: 'send', id: held.id, message: 'race with stop' }), /busy/);
   await stopping;
   assert.equal((await snapshot(parent, held.id)).latest.outcome, 'cancelled');
@@ -234,6 +258,7 @@ try {
   assert.equal((await snapshot(parent, other.id)).latest.delivery, 'delivered');
   parent.state.busy = false;
   await stopAll(parent);
+  assert.equal(handoffEligibility(parent).eligible, true, 'delivered reports and closed children permit handoff');
 
   const retry = (await parent.call({ action: 'spawn', name: 'retry', message: 'retry' })).details;
   await until(async () => (await logs()).some((line) => line.child === retry.id && line.type === 'waiting-for-retry'));
@@ -792,8 +817,13 @@ export default async function (pi: ExtensionAPI) {
   assert.equal((await snapshot(queued, queueChild.id)).latest.delivery, 'queued', 'manual TUI queue drops remain uncertain until restore');
   assert.equal(queued.state.reports.length, 1, 'cleared reports are not repeatedly injected');
   await stopAll(queued);
+  assert.equal(handoffEligibility(queued).eligible, false, 'closed processes do not erase pending report delivery');
+  assert.match(handoffEligibility(queued).reason, /pending subagent reports/);
   const queuedRestored = await instance({ id: queued.state.id, branch: queued.state.branch });
   assert.equal((await snapshot(queuedRestored, queueChild.id)).latest.delivery, 'retained');
+  assert.equal(handoffEligibility(queuedRestored).eligible, true, 'restored closed retained history is not pending delivery');
+  await queuedRestored.emit({ type: 'session_shutdown', reason: 'quit' });
+  assert.equal(handoffEligibility(queuedRestored), undefined, 'an ended owner cannot answer from stale captured state');
 
   // Non-protocol-2 RPC session.abort does not clear native follow-up queues.
   const rpcQueued = await instance({ mode: 'rpc' }); rpcQueued.state.busy = true;

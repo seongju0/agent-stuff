@@ -62,6 +62,21 @@ export default function (pi: ExtensionAPI) {
   let activeDialog: Dialog | undefined;
   const native = registerNativeSubagents(pi, () => context, () => children);
 
+  // Read-only TUI handoff check, separate from the RPC-only native inspector.
+  // Reply synchronously: the caller checks again immediately before shutdown.
+  pi.events.on("subagent:handoff-eligibility", (data: unknown) => {
+    const request = data as { version?: number; sessionId?: string; reply?: (answer: unknown) => void } | undefined;
+    const ctx = context;
+    if (!ctx || request?.version !== 1 || request.sessionId !== ctx.sessionManager.getSessionId() || typeof request.reply !== "function") return;
+    const live = [...children.values()].some((child) => child.rpc || child.run || child.stopping ||
+      child.snapshot.state === "starting" || child.snapshot.state === "running");
+    const pending = pendingReports.size > 0 || [...children.values()].some((child) =>
+      child.snapshot.latest?.delivery === "pending" || child.snapshot.latest?.delivery === "queued");
+    request.reply({ version: 1, sessionId: request.sessionId, eligible: !live && !pending,
+      ...((live || pending) ? { reason: live ? "Stop all live subagents (including idle children) before opening Oragami." : "Wait for pending subagent reports to be delivered before opening Oragami." } : {}),
+    });
+  });
+
   function publishLifecycle(phase?: "ready") {
     const ctx = context;
     if (!ctx || ctx.mode !== "rpc" || process.env.PI_SUBAGENT_PROTOCOL !== "2") return;

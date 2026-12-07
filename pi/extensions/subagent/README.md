@@ -121,6 +121,24 @@ The above-editor widget shows at most five active/recent children, with name, ph
 
 `/subagents` opens a read-only native TUI overlay listing every owned child, including saved/closed conversations. Enter opens its native transcript; arrows/PgUp/PgDn/Home scroll, End resumes following, E expands/collapses tool details, B returns to the picker and Esc closes. Live deltas and authoritative native messages reconcile without polling; thinking bodies stay hidden and images are placeholders. Reading saved history does not launch a process or rewrite the file. Viewer errors remain local. RPC/print parents cannot open this terminal overlay.
 
+### Oragami TUI handoff eligibility
+
+The updated Oragami lock extension's `/oragami` command requires this owner
+loaded in the same Pi runtime. It asks the private in-process
+`subagent:handoff-eligibility` event with version `1`, the current parent
+`sessionId`, and a synchronous `reply` callback. The owner replies only for
+its current session/version, with `eligible` and an optional refusal `reason`.
+Missing/unsupported/stale replies are not proof of an empty child list.
+
+This check is read-only: live RPC children (including idle), starting/stopping
+children, active work and pending report delivery refuse handoff. Closed
+history and retained past reports alone are allowed. It neither controls nor
+migrates children, reads transcripts, nor relaxes the RPC-only inspector below.
+The caller checks again immediately before graceful shutdown with no await
+between the answer and shutdown request. This covers ordinary user-driven
+handoff, not arbitrary extensions starting work during Pi's asynchronous
+terminal drain; there is no cross-extension admission hold.
+
 ### Cooperating native host (Pi 1.8 session format)
 
 A matching host companion can use the read-only version-1 native interface in a parent RPC session with `HERDR_CHAT_HOST=1`. It does not install/configure a host or expose child execution controls. The owner accepts closed `{v:1,id,sessionId,generation,domain:"subagent",action,input}` requests on `pi.subagent.native.request.v1` and explicitly emits correlated `pi.subagent.native.reply.v1` records. Inputs fit 128 KiB UTF-8 JSON. Actions are `describe`, `list`, `watch`, `unwatch`, `page` and `detail`. Lists separate process state/stopping, run outcome and report delivery; completed work does not imply delivered reporting.

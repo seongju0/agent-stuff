@@ -53,6 +53,7 @@ const ordinary = process.env.PI_SUBAGENT_PROTOCOL === '2';
 function lifecycle(phase) {
   if (ordinary) output({ type: 'extension_ui_request', id: `lifecycle-${phase}`, method: 'setStatus', statusKey: 'subagent-lifecycle-v2', statusText: JSON.stringify({ version: 2, phase, active: 0, projectTrusted: true }) });
 }
+if (process.env.TEST_SUBAGENT_READY_DELAY) await new Promise(resolve => setTimeout(resolve, Number(process.env.TEST_SUBAGENT_READY_DELAY)));
 lifecycle('ready');
 let active;
 let retry = false;
