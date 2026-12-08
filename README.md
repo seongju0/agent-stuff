@@ -34,6 +34,7 @@ Portable agent skills and guidance, plus Pi-specific extensions and example sett
 
 | Extension | Purpose |
 | --- | --- |
+| [console-session](pi/extensions/console-session/README.md) | Guarded Rails consoles in owned Herdr tabs |
 | [continue](pi/extensions/continue) | Idle-only continue shortcut |
 | [move](pi/extensions/move/README.md) | Move a saved session to another directory |
 | [no-sleep](pi/extensions/no-sleep/README.md) | Keep macOS awake during runs |
