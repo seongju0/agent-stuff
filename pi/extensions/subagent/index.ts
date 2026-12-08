@@ -568,7 +568,6 @@ export default function (pi: ExtensionAPI) {
     async execute(_id, params, signal, _update, ctx) {
       if (["web", "mcpServers", "contextArtifacts"].some((key) => Object.hasOwn(params, key))) throw new Error("web, mcpServers and contextArtifacts were removed; new children use full normal native tools/configuration. Legacy saved children can still reopen unchanged.");
       if (context?.sessionManager.getSessionId() !== ctx.sessionManager.getSessionId()) throw new Error("Subagent runtime is not bound to this parent session");
-      if ((params.action === "spawn" || params.action === "send") && (process.env.REX_RESEARCH_DIR || ctx.sessionManager.getBranch().some((entry) => entry.type === "custom" && entry.customType === "rex-research-worker"))) throw new Error("Research workers cannot spawn or continue other agents");
       const child = params.id ? children.get(params.id) : [...children.values()].find((item) => item.snapshot.name === params.name);
       if (params.action === "status") {
         if ((params.id || params.name) && !child) throw new Error("Unknown subagent");

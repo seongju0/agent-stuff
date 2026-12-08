@@ -140,14 +140,6 @@ try {
   assert.match(toolDescription, /Continue independent work after acceptance/);
   assert.match(toolDescription, /end the current response/);
   assert.match(toolDescription, /Do not sleep, repeatedly query status/);
-  // Rex research workers cannot bypass their no-further-agents boundary through native delegation.
-  process.env.REX_RESEARCH_DIR = join(scratch, 'research-worker');
-  await assert.rejects(parent.call({ action: 'spawn', name: 'nested', message: 'not allowed' }), /Research workers cannot/);
-  await assert.rejects(parent.call({ action: 'send', id: 'unknown', message: 'not allowed' }), /Research workers cannot/);
-  delete process.env.REX_RESEARCH_DIR;
-  const resumedWorker = await instance({ branch: [{ type: 'custom', customType: 'rex-research-worker', data: { sessionId: 'resumed-worker' } }] });
-  await assert.rejects(resumedWorker.call({ action: 'spawn', name: 'nested', message: 'not allowed' }), /Research workers cannot/);
-  assert.equal((await logs()).length, 0, 'worker restrictions run before any RPC process launch');
   const firstReceipt = await parent.call({ action: 'spawn', name: 'reader', message: 'before-acceptance' });
   const first = firstReceipt.details;
   assert.equal(first.accepted, true);
