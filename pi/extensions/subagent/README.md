@@ -121,9 +121,9 @@ The above-editor widget shows at most five active/recent children, with name, ph
 
 `/subagents` opens a read-only native TUI overlay listing every owned child, including saved/closed conversations. Enter opens its native transcript; arrows/PgUp/PgDn/Home scroll, End resumes following, E expands/collapses tool details, B returns to the picker and Esc closes. Live deltas and authoritative native messages reconcile without polling; thinking bodies stay hidden and images are placeholders. Reading saved history does not launch a process or rewrite the file. Viewer errors remain local. RPC/print parents cannot open this terminal overlay.
 
-### Oragami TUI handoff eligibility
+### herdr-chat TUI handoff eligibility
 
-The updated Oragami lock extension's `/oragami` command requires this owner
+The updated herdr-chat lock extension's `/herdr-chat` command requires this owner
 loaded in the same Pi runtime. It asks the private in-process
 `subagent:handoff-eligibility` event with version `1`, the current parent
 `sessionId`, and a synchronous `reply` callback. The owner replies only for

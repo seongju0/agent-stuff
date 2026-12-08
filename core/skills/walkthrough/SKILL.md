@@ -5,17 +5,17 @@ description: Explain how something works or will change (behavior, architecture,
 
 # Walkthrough
 
-Make the topic easy to understand, not merely shorter or more decorated. Use this method for substantive explanations and authored writing; routine replies can stay brief.
+Make the topic easy to understand. Use this for substantive explanations and authored writing; keep routine replies brief.
 
-When explaining a PR or its changes, also read [PR walkthroughs](references/pr-walkthrough.md). Evaluation requests retain the review skill's rubric; explaining a change is not a completed review.
+For PR explanations, also read [PR walkthroughs](references/pr-walkthrough.md). Evaluation still follows the review skill; an explanation is not a completed review.
 
 ## Approach
 
-- Start with the central idea and a concrete user situation. Explain purpose and behavior before implementation names. Name who does what; clarify vague references and abstract noun stacks, but preserve exact domain/API terms and define unfamiliar ones.
-- Answer the current question. A follow-up usually needs the missing distinction or new information, not another complete overview. Match requested depth; omit incidental plumbing, file inventories and repeated summaries.
-- When multiple parts interact, follow one representative action from entry to outcome. Connect the important callers, decisions, state changes, effects and failure boundaries. Use code names where they help navigation; a localized change may need only a sentence.
-- Ground explanations in the conversation and relevant sources. Distinguish implemented behavior, proposed changes and unverified concerns. Never invent actors, causes or mechanisms for specificity; passive voice is fine when the actor is unknown. Keep consequential constraints and uncertainty beside the step they affect. Explain a risk’s practical trigger and consequence before promoting it as a reason for more work.
-- Give each block one reader question. Use lists for independent rules, tables for comparisons and flows for sequences. Replace generic praise with behavior, conditions or limits; cut empty framing and repeated explanations, not useful safety pointers in required sections. State non-goals where scope could be misunderstood. Edit for meaning, not word or punctuation blacklists.
+- Lead with the central idea in a concrete user situation. Explain purpose and behavior before implementation names. Name who does what; preserve exact domain/API terms and define unfamiliar ones.
+- Answer the current question at the requested depth. Follow-ups need new information, not another overview. Omit incidental plumbing, file inventories and repeated summaries.
+- Follow one representative action from entry to outcome: callers, decisions, state changes, effects and failure boundaries. Use code names when they help navigation; a local change may need only a sentence.
+- Ground claims in the conversation and sources. Separate implemented, proposed and unverified behavior. Never invent actors or causes; leave them unknown when necessary. Put constraints and uncertainty beside the affected step. Explain a risk's trigger and consequence before using it to justify more work.
+- Give each block one reader question. Use lists for independent rules, tables for comparisons and flows for sequences. Replace vague praise with concrete behavior and limits. Cut repetition, not safety conditions or needed non-goals. Edit meaning, not a word blacklist.
 
 For example (hypothetical facts, not product claims):
 - “Upload failure retry execution is performed by the worker” → “The worker retries failed uploads.”
@@ -24,9 +24,7 @@ For example (hypothetical facts, not product claims):
 
 ## Illustrations
 
-Use visuals proactively when they make the relationship easier to follow; do not wait for an explicit request. Choose the smallest useful view and put it beside the explanation. This skill guides view selection for natural illustration requests; an available rendering tool draws the chosen view, without requiring a separate visualization skill or a visual every time.
-
-For processes, decisions and interacting rules, prefer a compact illustration as the main explanation when it makes the logic easier to follow. Let it carry the mechanics; use brief prose for purpose and important limits rather than retelling the view. Use prose alone when clearer.
+Choose the smallest view that clarifies the explanation; do not wait to be asked. For processes, decisions and interacting rules, a compact illustration can carry the mechanics, with prose for purpose and limits—not a duplicate narration. Use prose alone when clearer. This skill selects the view; the renderer draws it.
 
 | Reader's question | View and what to supply | Presentation |
 |---|---|---|
@@ -38,28 +36,28 @@ For processes, decisions and interacting rules, prefer a compact illustration as
 | What does this changeset affect? | Change impact: changed parts, affected behavior, tests, risks | Available change card when a real before/after fits; otherwise structured prose or a table |
 | What is the pattern in these numbers? | Trend: supplied series/order, units, labels, meaningful bounds | Labeled exact values; available bars/sparkline when shape matters |
 
-Prose, bullets and short lists remain defaults for simple questions. Concrete input/output or code can show exact rules, including whether order or membership changes. Use labeled screenshots/recordings for appearance or interaction, and task lists/counts/status callouts for actions and progress.
+Default to prose or short lists for simple questions. Use concrete input/output or code for exact rules, including order and membership; labeled screenshots/recordings for appearance or interaction; task lists and known counts for progress.
 
-For architecture maps, lifecycle/state models or before/after structural changes, read [System views](references/system-views.md) before drafting. It covers meaningful connections, state transitions and version comparisons independently of the drawing notation.
+Before drawing architecture, lifecycles or structural before/after views, read [System views](references/system-views.md) for their meaning, independent of notation.
 
 Preserve these distinctions when choosing and explaining a view:
-- A connected caller path is not merely an API capability; a new owner does not prove callers use it. Distinguish changed and unchanged responsibilities.
-- Partial failure does not mean nothing happened. Explain what remains and how retries handle it; do not imply rollback, automatic repair or exactly-once behavior without source evidence.
-- State what recorded statuses/times prove and do not prove: completed processing need not mean recipient delivery. Use state tables for meanings, diagrams for transitions, and keep independent rules beside them.
-- For time boundaries, show equality explicitly and verify timezone, precision and inclusion rules. A short timeline with concrete values can make an exact cutoff clearer than a diagram.
+- API capability is not a connected caller path; a new owner does not prove callers use it. Distinguish changed and unchanged responsibilities.
+- Partial failure can leave effects. Explain what remains and how retries handle it; do not imply rollback, automatic repair or exactly-once behavior without evidence.
+- Separate status from its implications: completed processing need not mean delivery. Use tables for state meanings and diagrams for transitions; keep independent rules beside them.
+- Show equality at time boundaries; verify timezone, precision and inclusion rules. A concrete timeline may explain a cutoff better than a diagram.
 
-This index is a starting point, not an exhaustive menu or required format. Adapt, combine, or invent a simpler view for the information at hand. When a diagram explains the general rule, a small worked example can show its consequences; include both only when they answer different reader questions. Do not force a visual, diagram type, number of sections or reply template.
+Adapt these forms; do not force a visual or reply template. Pair a diagram with a worked example only when they answer different questions.
 
-An available renderer presents supplied claims; it does not verify them or perform the actions shown. Keep an independently useful prose takeaway beside tool-rendered visuals, since copying the assistant's answer may omit tool cards. In authored documents or without that renderer, use readable prose, tables or supported diagrams—not tool JSON.
+Use an available comparison, change or trend card when clearer than prose/tables; follow the tool's schema. Use Mermaid for relationships, sequences and lifecycles. Label hypothetical data and retain exact values and units.
 
-Keep labels short, connections source-grounded and visuals readable at the destination’s width; split dense views rather than shrinking them. Prose explains purpose and limits; the visual carries connections.
+Rendering neither verifies claims nor performs depicted actions. Keep a useful prose takeaway because copying assistant text may omit tool cards. For PRs, issues, documents or other clients, provide a self-contained prose/table/diagram equivalent—not an interactive-card dependency or tool JSON.
 
-Once Mermaid is selected, read the [Mermaid authoring skill](../mermaid/SKILL.md) for syntax, focused type references and destination-aware layout. This skill retains representation selection; the companion handles the chosen diagram.
+Keep labels short and connections source-grounded. Split dense views rather than shrinking them below readable size.
 
-Use fenced Mermaid where the destination supports it; do not require a rendering check before each diagram. For a known unsupported destination or an actual rendering failure, provide readable text; honor requests for Mermaid source. Do not claim visual verification you did not perform or add a routine disclaimer.
+For Mermaid, read the [authoring skill](../mermaid/SKILL.md); it owns syntax and destination support. Use fences where supported, without mandatory routine render checks. On unsupported or failed rendering, provide readable text and honor source-only requests. Claim only visual checks actually observed; avoid routine disclaimers.
 
 ## Output
 
-Explain directly in the current chat unless the request or active workflow names another destination; do not create a file or open another view merely to present it. Specialist skills retain audience, required format and publication permissions. Preserve machine-readable contracts and keep terminal-only markers out of authored outputs.
+Answer in the current chat unless the request or workflow names another destination. Do not create files or views merely for presentation. Specialist skills retain audience, format and publication rules. Preserve machine-readable contracts; keep terminal-only markers out of authored outputs.
 
-Lead with the useful answer, result, blocker or decision. Include the proof and remaining limits that matter, not a tool-call diary or exhaustive inventory. Before sending, check that editing preserved every material contract and limit, including negation, uncertainty, bounds, attribution and permission gates. Concise means low reading effort, not minimum words.
+Lead with the answer, result, blocker or decision. Include useful proof and limits, not a tool diary. Before sending, check meaning: contracts, negation, uncertainty, bounds, attribution and permission gates. Concise means easy to read, not fewest words.

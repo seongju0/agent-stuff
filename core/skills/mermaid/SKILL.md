@@ -5,29 +5,29 @@ description: Author or repair Mermaid diagrams once Mermaid is selected or expli
 
 # Mermaid
 
-Produce readable Mermaid that preserves the intended relationships and works within the destination's capabilities. Do not change the system being described to make a diagram easier to draw.
+Draw the intended system clearly within the destination's limits. Do not change relationships to make the diagram easier to draw.
 
 ## Author or repair
 
-1. Establish the question, source-grounded behavior and destination. For a failure, inspect the actual block and available diagnostics before attributing it to syntax, unsupported features or width. Saved settings and transient art do not prove the final display.
+1. Establish the question, source-grounded behavior and destination. For a failure, inspect the actual block and diagnostics before blaming syntax, unsupported features or width.
 2. Read the relevant reference before authoring or repairing that type:
    - [Flowcharts](references/flowcharts.md): components, connections, workflows and decisions.
    - [Sequences](references/sequences.md): ordered exchanges between participants, including conditional outcomes.
    - [States](references/states.md): lifecycle states and labeled transitions, not software-version comparisons.
-   These are starting types, not an instruction to convert every diagram to them. For another type, consult its syntax and destination support; retain requested source rather than inventing support.
-3. Write one focused diagram. Use stable short identifiers, meaningful labels and explicit branch conditions. The examples in the references are hypothetical, not claims about the user's system.
-4. Check syntax and meaning: declarations, arrows, labels, balanced blocks, preserved alternatives and effects. Compare with the source behavior, not merely whether the diagram parses.
+   These are starting points, not required types. For another type, check its syntax and destination support; do not invent support. Reference examples are hypothetical.
+3. Write one focused diagram with stable IDs, meaningful labels and explicit branch conditions.
+4. Check declarations, arrows, labels and balanced blocks. Preserve alternatives and effects; parsing alone does not establish correct meaning.
 5. Return the diagram beside the explanation, or source alone when requested. Do not create a file, export an image or publish without the active workflow calling for it.
 
 ## Fit the destination
 
-Read the destination's supplied capability guidance. Standard Mermaid syntax is not a guarantee that a terminal or embedded renderer supports it. Do not assume HTML breaks, entities, Markdown labels, themes, directives or browser layout settings will work everywhere.
+Follow the actual renderer's guidance, not standard syntax alone. Different views or clients of one agent may use different engines; features, diagnostics, width limits and workarounds do not transfer automatically. Check support for rich labels, entities, styling, directives and browser layout settings.
 
-Keep labels short; put detailed qualifications in nearby prose without removing conditions from the diagram. Prefer a vertical flow when horizontal breadth adds no meaning. For sequences, focus each scenario on the participants needed to answer its question. Split dense diagrams along clear scenario or responsibility boundaries while preserving order and cross-boundary connections.
+Keep branch conditions in the diagram and long explanations in nearby prose. Prefer vertical flow unless horizontal breadth helps. Use only the participants a sequence needs. Split dense diagrams at meaningful boundaries, preserving order and cross-boundary connections.
 
-Rendered width depends on layout, not source-line length. Use an actual available-width diagnostic when supplied; otherwise stay compact without inventing the pane width or treating shell columns as the destination's content width. A numeric width target is a heuristic, not a promise of fit.
+Fit depends on rendered layout, not source-line length. Use actual content-width diagnostics when available; do not invent pane dimensions or substitute shell columns. Numeric width targets are heuristics, not guarantees.
 
-Use a fenced `mermaid` block where supported and follow the destination's placement rules. Do not require a render check before every diagram. For an actual failure, use an existing target renderer when available and authorized; do not install another engine as a supposed compatibility check. Preserve readable source and provide a text explanation when rendering is unsupported or fails, honoring source-only requests. Never hide warnings or remove relationships just to obtain rendered art, and do not claim visual verification without observing it.
+Use fenced `mermaid` blocks and the destination's placement rules. Routine render checks are not required. For an actual failure, use the existing target renderer when available and authorized—not a newly installed engine as compatibility proof. Preserve readable source and a text explanation when rendering fails or is unsupported. Never suppress warnings or relationships for prettier art. Claim visual verification only after observing the completed display, not settings or transient art.
 
 ## Adoption
 

@@ -73,7 +73,7 @@ export default function (pi: ExtensionAPI) {
     const pending = pendingReports.size > 0 || [...children.values()].some((child) =>
       child.snapshot.latest?.delivery === "pending" || child.snapshot.latest?.delivery === "queued");
     request.reply({ version: 1, sessionId: request.sessionId, eligible: !live && !pending,
-      ...((live || pending) ? { reason: live ? "Stop all live subagents (including idle children) before opening Oragami." : "Wait for pending subagent reports to be delivered before opening Oragami." } : {}),
+      ...((live || pending) ? { reason: live ? "Stop all live subagents (including idle children) before opening herdr-chat." : "Wait for pending subagent reports to be delivered before opening herdr-chat." } : {}),
     });
   });
 
