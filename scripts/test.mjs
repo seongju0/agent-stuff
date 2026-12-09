@@ -113,6 +113,8 @@ try {
     "peer-review/README.md", "engineering/README.md",
     "engineering/code-changes.md", "engineering/codebase-design.md",
     "engineering/tests.md", "engineering/mocking.md", "engineering/observability.md",
+    "pi-session/references/native-chat.md",
+    "pi-session/references/tui.md",
     "draft-pr/references/title-and-description.md",
     "to-linear/references/issues.md",
     "to-linear/references/projects-and-milestones.md",

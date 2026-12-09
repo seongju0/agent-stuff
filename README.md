@@ -22,7 +22,7 @@ Portable agent skills and guidance, plus Pi-specific extensions and example sett
 | [mermaid](core/skills/mermaid/SKILL.md) | Author and repair chosen Mermaid diagrams |
 | [orchestrate](core/skills/orchestrate/SKILL.md) | Coordinate explicitly designated managers and named interactive workstreams |
 | [peer-review](core/skills/peer-review/README.md) | Review a pull request |
-| [pi-session](core/skills/pi-session/SKILL.md) | Start an interactive Pi session and hand off work |
+| [pi-session](core/skills/pi-session/SKILL.md) | Start a native-first Pi session with TUI fallback and hand off work |
 | [plan](core/skills/plan/SKILL.md) | Produce a codebase-verified implementation plan |
 | [research](core/skills/research/SKILL.md) | Gather and preserve sourced findings |
 | [review](core/skills/review/SKILL.md) | Review code changes and tests |
