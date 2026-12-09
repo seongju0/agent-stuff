@@ -56,6 +56,11 @@ try {
   assert.equal(basename(dirname(orchestrationExt[0].path)), "orchestration");
   assert.equal(loaded.extensions.filter(extension => extension.commands.has("orchestrate")).length, 1);
   assert.equal(loaded.extensions.filter(extension => extension.tools.has("subagent")).length, 1);
+  const piSession = loaded.extensions.filter(extension => extension.tools.has("pi_session_start"));
+  assert.equal(piSession.length, 1);
+  assert.equal(basename(dirname(piSession[0].path)), "pi-session");
+  assert.deepEqual([...piSession[0].tools.keys()], ["pi_session_start"]);
+  assert.equal(piSession[0].tools.get("pi_session_start").definition.executionMode, "sequential");
   assert.ok(!loaded.extensions.some(extension => basename(dirname(extension.path)) === "todo"));
   assert.ok(!loaded.extensions.some(extension => extension.commands.has("skills")), "Copied catalog does not register the retired skill-updater command");
   console.log(`PASS: all ${extensions.length} copied Pi extension entry points load through Pi discovery; support files are not extensions.`);

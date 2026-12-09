@@ -16,7 +16,9 @@ browser content.
 
 ## Terminal routing
 
-Before terminal/session or background-process work, read the `herdr` skill and verify the current Herdr Core environment. Use `hc` for processes and `herdr-app` for layout, following their installed guidance. Missing or conflicting environment information is a blocker, not permission to substitute a launcher. Preserve user-managed resources; terminal routing does not authorize agent launches.
+For an explicitly requested fresh independent foreground Pi session, use `pi_session_start` when available and the `pi-session` skill's tool path; its mechanical preflight needs no manual Herdr/native/TUI recipe reads. Normal delegation still uses native subagents. The tool is launch-only; uncertain creation/delivery must not be automatically retried or replaced.
+
+For other terminal/session or background-process work, read the `herdr` skill and verify the current Herdr Core environment. Use `hc` for processes and `herdr-app` for layout, following their installed guidance. Missing or conflicting environment information is a blocker, not permission to substitute a launcher. Preserve user-managed resources; terminal routing does not authorize agent launches.
 
 ## Communication
 

@@ -1,6 +1,6 @@
 # Fresh native Pi conversation
 
-Read this before the native route in [pi-session](../SKILL.md). Herdr Core and the desktop app remain external prerequisites; herdr-chat owns its host/mod/companion, not this skill. Do not install them, change personal settings or launch a TUI first just to convert it.
+Read this only for the conditional manual native route in [pi-session](../SKILL.md), not before the normal `pi_session_start` tool path. Herdr Core and the desktop app remain external prerequisites; herdr-chat owns its host/mod/companion, not this skill. Do not install them, change personal settings or launch a TUI first just to convert it.
 
 ## Check the supported route
 
@@ -18,7 +18,7 @@ Generate a unique `c-<UUID>` chat ID. Construct `props_json` as a real JSON obje
 {"chat":"c-<new UUID>","provider":"pi","cwd":"<absolute worktree>"}
 ```
 
-Use the caller's verified space and requested/useful name:
+Use the caller's verified space and requested name, or lowercase `pi` when omitted (preserving native automatic titles):
 
 ```sh
 herdr-app do tab.new --space "$caller_space" --name "$tab_name" --folder "$worktree" --mod chat --props "$props_json" --focus true
@@ -36,11 +36,11 @@ Use the installed host's `inspect` CLI for this chat and its actual state direct
 
 Fresh `model`/`thinking` tab props are **not** selectors; those props only participate in existing-session handover. For explicit choices, the current host API supports `op set_model` with `{"model":"provider/model-id"}` and `op set_thinking` with `{"level":"requested-level"}`. Apply supported choices only to this ready, idle chat before its first task and verify the resulting state. Otherwise retain normal Pi defaults. Surface unsupported choices; do not change global settings or substitute another model.
 
-For an explicit requested name, also use the ready host's `op set_name` with `{"name":"requested name"}` before task delivery and verify `sessionName` and the tab label. Names matching provider IDs such as `pi` are otherwise treated as launcher-owned and can be replaced by the first conversation title. Ordinary useful launch names need no extra name operation.
+For an explicit requested name, also use the ready host's `op set_name` with `{"name":"requested name"}` before task delivery and verify `sessionName` and the tab label. Names matching provider IDs such as `pi` are otherwise treated as launcher-owned and can be replaced by the first conversation title. Apply this for every explicit name, including `pi` and long names; do not arbitrarily truncate. Check the current layout first rather than awaiting an unnecessary change event when the label already matches. Omitted names need no name operation.
 
-For a bare launch, stop once readiness is verified; do not invent a task or Context attachment. With a task, send its complete UTF-8 text once to the verified Core host using `hc send`, as a safely quoted data argument. The host accepts ordinary prompt text: **`@/path/first-task.txt` is not CLI file expansion here**. A private transport file (directory mode `0700`, file mode `0600`) may hold the text, but send its contents, not an `@file` token or a replacement instruction to read the file.
+For a bare launch, stop once readiness is verified; do not invent a task or Context attachment. With a task, write the complete UTF-8 task verbatim with separately labeled current permissions and saved grounding references directly through normal filesystem tools to a unique private `/tmp` directory (`0700`), exclusive file (`0600`). Do not put the full task in subprocess argv, shell text or tab props. Start bare, then use `hc send` once to the verified Core host with a SHORT plain instruction to read the COMPLETE file using normal tools, continue bounded reads until complete, follow task/current permissions, and report inability to read rather than guess. The host accepts ordinary prompt text: **`@/path/first-task.txt` is not CLI file expansion here**. Do not send the file's full contents as an argv argument. Use normal Core draft handling, never forced Enter or direct socket prompt-send. Retain the file after native creation dispatch even after instruction observation; manual removal requires inspected complete-read evidence.
 
-Verify ingestion through actual turn progression or the child's acknowledgment and confirm the requested Context/source result. Preserve uncertain delivery and report it rather than resending or switching to TUI. Use `hc read` and the child's substantive result for completion, not a launch/send receipt. Native hosts are independent Core roots, not caller-owned child terminals: use the explicit originating-terminal notification in the first-task contract, not `hc wait --children` or native-subagent final-report assumptions.
+Distinguish observation of the exact external user instruction in the host timeline (possibly provisional) from complete file ingestion and the requested Context/source result. A notice or send receipt alone is not instruction observation. Verify complete reading through the child's actual read results/acknowledgment, and confirm attachment separately. Preserve uncertain delivery and report it rather than resending or switching to TUI. Use `hc read` and the child's substantive result for completion, not a launch/send receipt. Native hosts are independent Core roots, not caller-owned child terminals: use the explicit originating-terminal notification in the first-task contract, not `hc wait --children` or native-subagent final-report assumptions.
 
 ## Failed startup
 

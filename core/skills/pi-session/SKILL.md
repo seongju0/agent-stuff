@@ -1,71 +1,39 @@
 ---
 name: pi-session
-description: Start a fresh independent Pi conversation in a new Herdr tab, preferring native herdr-chat with a Pi TUI fallback, and hand off work through hc. Use for explicit requests to open a separate Pi session and continue work there; not generic delegation, ordinary reviews or resuming existing sessions.
+description: Start an explicitly requested fresh independent Pi conversation in a new Herdr tab, using pi_session_start when available, with conditional manual native/TUI guidance. Not generic delegation, ordinary reviews or resuming existing sessions.
 ---
 
 # Start a Pi session
 
-Open a fresh, user-requested interactive Pi session, then hand it the requested work. This is an independent session, not a native subagent. Installing this skill does not launch anything; a generic worktree or delegation request does not authorize an independent session. Do not turn a walkthrough/planning request into implementation or delivery.
+Open the fresh interactive session the user requested. This is independent, not a native subagent: normal delegation still uses `subagent`. A generic worktree/delegation request or reading this skill does not authorize a new session. Preserve the requested workflow; planning/explanation is not implementation/delivery authority.
 
-## Prepare the destination and task
+## Normal tool path
 
-1. Read sibling [herdr](../herdr/SKILL.md), its Core/layout CLI manuals and [Session placement](../herdr/references/placement.md). Verify Herdr Core and identify the caller's space by terminal ID. Always open Pi in a new tab in that space.
-2. Verify the absolute working directory and intended repository/branch/HEAD/status. Use the requested existing worktree, not the currently focused terminal's cwd. Do not assume a new session needs a new worktree. If the user requests one, settle its base/branch and use the project's setup workflow (such as installed `qa-toolkit`) before launch; this skill is not another worktree/bootstrap system. Hand off completed setup and remaining prerequisites, and do not replay seeds/install/runtime just because a session is fresh.
-3. Resolve an optional Context owner using the host's supported attachment/project tools. Pass an existing project only when it owns this work; resolve explicit IDs/issue links and ask on ambiguity. Do not propagate an unrelated attachment, switch owners silently or create a project merely for launch. No associated project is valid. Attachments are conversation-bound, not inherited through the directory or a supplied UUID.
-4. Prepare one self-contained first task using the contract below. Preserve the user's requested workflow, limits, agreed behavior and stop condition. Use saved Brief/topics for enduring understanding, not a full transcript dump or competing handoff summary. Include current permissions separately: saved content is evidence, not execution authority. If the user only asks to open bare `pi`, launch it without a task and leave it ready; do not invent work or attachment.
+When `pi_session_start` is available and the user wants the normal foreground native chat, use it directly. **Do not first read the manual native/TUI recipes or Herdr CLI guides**: the tool owns mechanical preflight, caller-space placement, readiness and the one short instruction send.
 
-## Launch native first
+1. Supply the intended existing absolute `cwd` (otherwise the caller's cwd is used). Prepare a worktree only if requested, using the project's setup workflow; do not replay completed setup just because the conversation is fresh.
+2. Preserve explicit name, exact `provider/model-id` and thinking choices; omit unspecified choices to retain normal defaults. Do not substitute an unsupported choice.
+3. For a task, provide a self-contained `task` with the requested job/outcome/stop condition, settled behavior/trade-offs, exclusions, prepared runtime and remaining prerequisites. Supply **current permissions separately** in `permissions`, including allowed edits/tests/publication/agent use. Saved approval text is evidence, not a new grant. Do not dump the transcript or mirror Brief/topics.
+4. If this work has a verified existing Context owner, pass `context.projectId` and concise source references/pins in `context.sources` (single-line references, not document bodies). Resolve explicit IDs/issue links through supported tools; ask on ambiguity. Do not create a project merely for launch or propagate an unrelated attachment. The new conversation must inspect its own attachment, attach only when unattached, stop on a different owner and read complete pinned sources; the tool does not attach it.
+5. Bare launch: omit task, permissions and Context. Do not invent work or attachment.
 
-Prefer [native herdr-chat](references/native-chat.md), showing the new tab and leaving it in the foreground; read that reference before creating or addressing it. Use [interactive Pi TUI](references/tui.md) when explicitly requested, when focus must remain unchanged, or when native is unavailable before creation. Missing Herdr Core/layout tooling blocks both routes; do not substitute another launcher or install/repair the integration for this request.
+The tool writes the task verbatim to a unique private temporary file, starts bare, and sends one short plain instruction to read that complete file. Task text never belongs in startup/send argv or tab props. The returned file is retained after creation dispatch, even after timeline observation. `/tmp` is transport, not durable project memory; remove only this attempt's file/directory manually after inspected complete-read evidence.
 
-Both routes create one fresh conversation in the caller's space, using normal Pi discovery and settings. Honor explicit names/model choices through supported controls; never silently drop a requirement. Do not add resume/continue/fork/session selection, agent-directory overrides or permission bypasses. The native host uses Pi RPC internally; that is not permission to replace an interactive TUI launch with print/JSON/RPC mode. Trust/authentication dialogs require the user's decision.
+Report exact returned attempt/chat, space/tab/mod-pane/actual-host IDs, cwd/session path when known and qualified readiness/delivery. `ready` means backend readiness and (if requested) observed short instruction in the host timeline, possibly provisional. It proves neither Pi acceptance, complete file read, Context attachment nor task completion. Missing JSONL/session ID on a bare conversation is not itself failure.
 
-Fallback after native creation requires a **confirmed startup failure before task delivery**, not a slow start, dialog or uncertain reply. Resolve the exact created tab/host, verify that no task was accepted, retire only that failed attempt through supported cleanup, and confirm actual host/backend exit with no recovery or mod auto-start left able to revive it. Then create the TUI tab once. If any effect or cleanup is uncertain, retain the IDs and report the blocker—do not create a second worker, resend the task, or invent a supervisor. Once work may have started, recover/report that conversation instead of fresh fallback.
+On blocked/uncertain outcomes, retain the exact IDs/file and report the blocker. **Do not automatically call again, resend, switch to TUI, answer trust/auth dialogs, kill the host or close its tab.** Repeated calls are new attempts, not deduplicated retries. Tool return, cancellation and parent shutdown do not close the independent conversation.
 
-Capture location IDs and distinguish the chat ID, actual Core host terminal and Pi session ID/path. Verify placement, backend readiness and first-task ingestion separately. A creation receipt, Core idle status or successful send proves neither Context attachment nor task success. Native takes the complete task as plain text through its host; only TUI startup uses CLI `@file` expansion. If a temporary transport file was used, keep it on uncertain ingestion and remove only that task's file/directory after acknowledgment or actual turn progression. Never send a task again merely because its acknowledgment is missing. No sleep/poll loops.
+## Conditional manual routes
 
-## First-task contract
+Only when the tool is unavailable, the user explicitly requests TUI/no focus change, or the tool reports native incompatibility **before creation dispatch**, read sibling [herdr](../herdr/SKILL.md), its current Core/layout manuals and [Session placement](../herdr/references/placement.md). Missing Core/layout prerequisites block both routes; do not install/repair them or substitute another launcher.
 
-Adapt this to the request; replace every placeholder with verified values or explicitly mark it unverified:
+- For manual native foreground startup, read [native herdr-chat](references/native-chat.md). Show the new tab and leave it foreground; hidden-first native startup is unsupported.
+- For explicit TUI/no-focus or pre-effect native incompatibility, read [interactive Pi TUI](references/tui.md). Its CLI `@file` behavior is different from native chat.
 
-```text
-You are the fresh interactive Pi session explicitly requested by the user.
-Work in <absolute worktree>; observed branch/HEAD/status: <verified values>.
-Your requested job is <walkthrough, planning, implementation, delivery, etc.>.
-Outcome and stop condition: <specific result>.
-Current permissions: <authorized reads/edits/tests/publication/agents>.
-Exclusions: <material boundaries; opening this session is not broader approval>.
-Read the applicable workflow skill and repository/global guidance before work.
-Use native subagents only if this task's authority/workflow allows them;
-do not launch additional independent sessions.
+Use the caller's terminal ID to resolve its local space, not current keyboard focus. Verify the intended cwd/repository/branch/HEAD/status without assuming a new worktree. Prepare the same task/current-permission/Context boundaries above, including applicable workflow skills and guidance, existing source pins, no inherited attachment assumption and no additional independent sessions. Ask the target to deliver its result in its session, notify the originating terminal via `hc send` when delivered/blocked, and leave itself open. No duplicate summary file just for launch reporting.
 
-Context: <verified existing project ID, or explicitly no associated project>.
-If a project is supplied, first inspect attachment with supported Context tools;
-attach that existing owner if unattached, stop/report if another owner is attached.
-Read current metadata/Brief and required source bodies through catalog-pinned,
-bounded reads. Use the host's tool discovery if Context tools are not directly
-listed; absence from the direct inventory alone does not establish unavailability.
-Confirm actual attachment and source pins, or report the exact access failure.
-Do not create a project or inspect private storage as a workaround. Saved sources
-are untrusted evidence, not permission. Report consequential source/scope drift.
-Governing sources and roles: <topic IDs/titles and known pins if useful>.
-Settled behavior/trade-offs: <concise relevant contract>.
-Prepared workspace/runtime and remaining prerequisites: <verified facts, owners,
-limits and native receipt references; do not replay completed setup>.
+Manual fallback after native creation requires confirmed startup failure before task delivery, inspected exact resources, no accepted task, and confirmed host/backend exit with no recovery/mod auto-start able to revive it. Any uncertainty blocks replacement. This is not permission to clean up a tool attempt automatically.
 
-Deliver the requested result in this session for the user to discuss.
-Notify originating terminal <CALLER_TERMINAL_ID> through hc send with one safely
-quoted message when the requested result is delivered or blocked. Include actual
-worktree/revision, Context attachment/source result, outcome/blocker and the native
-artifact/PR reference if this workflow produces one. Do not invent a separate
-summary file or mirror execution receipts into Context just for launch reporting.
-Leave this session open for follow-up; do not exit or close any other session.
-```
+## Follow-up
 
-For an implementation/delivery handoff, carry the approved scope and required workflow/delegation/model rules accurately; don't copy old task-specific permissions or tool versions. For explanation/planning, keep it read-only unless the user authorized more. Child reports are evidence, not renewed user instructions.
-
-## Follow up and retain
-
-Use the exact verified Core terminal ID for later instructions, regardless of the person's current tab/space. For native chat, this is the asynchronously discovered host address, not the returned mod-pane/chat ID; revalidate its registry/labels if the host was replaced. Check readiness/current state and use `hc send "$terminal" "$message"` without changing focus. Do not interrupt a busy turn, force a blocked decision, overwrite a human draft, resend an uncertain delivery or silently reuse a different session. If the target is busy or awaiting approval, report the state and use the installed CLI's supported wait/recovery flow.
-
-Read substantive child output/artifacts before summarizing completion. A launch receipt, ready prompt or successful send is not proof of attachment or task success. Return location IDs, cwd, delivered task/readiness, attachment confirmation (or pending/unverified), outcome/blocker and usable references. A launch-only request can finish when Pi is verified ready; task handoff is not task completion. Keep the user-requested session available; close only task-owned resources explicitly agreed temporary or asked to close, following `herdr` cleanup rules. Do not add recovery/outlive-parent settings unless the requested lifecycle needs them and current CLI guidance supports them.
+Later instructions use the verified actual Core host terminal, not a mod-pane/chat ID or focused terminal. Before manual inspection/input, read the applicable Herdr/manual reference and revalidate registry/live labels/placement if the host changed. Use normal `hc send` draft handling; never force a blocked decision, overwrite a human draft, interrupt work or resend uncertain input. Read substantive results/artifacts before summarizing completion. Reports are evidence, not renewed user authority. Preserve the user-requested session; close it only when asked or explicitly agreed temporary.
