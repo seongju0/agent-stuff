@@ -198,9 +198,10 @@ export async function start(raw: Input, ctx: ExtensionContext, outer?: AbortSign
     const checkHost = async () => {
       const modReady = await checkMod();
       const rows = placements(await layout());
-      const list = await readCLI(cfg.hc, ["ls", "--json"]);
+      // Core lists compact summaries, not the labels supplied by `get`.
+      const list = await readCLI(cfg.hc, ["ls", "--json", "--label", `herdr-chat.chat=${r.attemptId}`, "--label", "herdr-chat.role=host"]);
       if (!Array.isArray(list.terminals)) block("Unsupported Core terminal metadata.");
-      const hosts = list.terminals.filter((t: any) => t.labels?.["herdr-chat.chat"] === r.attemptId && t.labels?.["herdr-chat.role"] === "host");
+      const hosts = list.terminals;
       if (hosts.length > 1) block("Ambiguous native host identity.");
       if (!hosts.length) return false;
       const t = await readCLI(cfg.hc, ["get", "--json", hosts[0].address]);

@@ -62,7 +62,12 @@ if(command==='herdr-app'){
   const value={spaces:[{id:v.mode==='docWrongSpace'?'other-space':'caller-space',tabs:v.docStage===0?[]:[{id:v.mode==='docWrongTab'?'other-tab':v.tab,root}]}]};
   out({jsonrpc:'2.0',id:1,result:{generation:1}});out({jsonrpc:'2.0',id:2,result:{value,version:1}});
  } else if(args[0]==='get')out(args.at(-1)==='tcaller'?{address:'tcaller',pid:123,state:'live',labels:{'herdr.space':v.mode==='callerMismatch'?'other':'caller-space'}}:core(v));
- else if(args[0]==='ls')out({terminals:v.chat&&v.visible?[core(v)]:[]});
+ else if(args[0]==='ls'){
+  const labels=args.flatMap((a,i)=>a==='--label'?[args[i+1]]:[]);
+  const host=core(v),candidates=v.chat&&v.visible?[host,{...host,address:'totherchat',labels:{'herdr-chat.chat':'other-chat','herdr-chat.role':'host'}},{...host,address:'totherrole',labels:{'herdr-chat.chat':v.chat,'herdr-chat.role':'worker'}},...(v.mode==='duplicateHost'?[{...host,address:'tduplicate'}]:[])]:[];
+  const matches=candidates.filter(t=>labels.every(label=>{const eq=label.indexOf('=');return t.labels[label.slice(0,eq)]===label.slice(eq+1)}));
+  out({terminals:matches.map(t=>({address:t.address,agent:'pi',cwd,state:t.state,status:t.status.state,turn:0,where:'fixture'}))});
+ }
  else if(args[0]==='send'){
   v.sent=args.at(-1);v.echo=!['noecho','unknownsend','wrongSource'].includes(v.mode);if(v.mode==='noticeFirst'){v.echo=false;v.notice=true;}save(v);
   if(v.mode==='unknownsend'){process.stderr.write('SECRET raw send error');process.exit(2)}
@@ -145,7 +150,15 @@ if(command==='herdr-app'){
   assert.equal(observers.length, 1);
   assert.ok(rows.some(v => v.observerClosed === observers[0].pid), "local observer released before returning");
   assert.ok(rows.some(v => v.frames?.[1]?.method === "doc.get"), "mod pane is verified through the public layout document, not terminal-only ls");
+  const listings = rows.filter(v => v.command === "hc" && v.args[0] === "ls");
+  assert.ok(listings.length > 0);
+  assert.ok(listings.every(v => {
+    const labels = v.args.flatMap((arg, i) => arg === "--label" ? [v.args[i + 1]] : []);
+    return labels.includes(`herdr-chat.chat=${r.attemptId}`) && labels.includes("herdr-chat.role=host");
+  }), "both server-side filters exclude unrelated chats and non-host roles from compact summaries");
+  assert.ok(rows.some(v => v.command === "hc" && v.args[0] === "get" && v.args.at(-1) === "tnew"), "full host metadata is obtained separately");
   console.log("PASS: actual Pi loader, inert discovery, one sequential launch, caller-space placement, public mod-document verification and bare defaults.");
+  console.log("PASS: compact Core list summaries use exact server-side chat/host filters, then get full metadata.");
 
   // Native install paths can pass through `current` and executable symlinks.
   // Resolving hc would invoke the fixture under native-core, an invalid CLI name.
@@ -212,7 +225,7 @@ if(command==='herdr-app'){
   await reset(); delete process.env.HC_TERMINAL_ID; r = await invoke(); assert.equal(r.creation, "no"); process.env.HC_TERMINAL_ID = "tcaller";
   console.log("PASS: strict input, native settings/stock command/public-parser freshness and local caller validation before creation/transport.");
 
-  for (const mode of ["shell", "foregroundShell", "dependent", "pidMismatch", "wrongTab", "reuse", "history", "draft", "queue", "priorWork", "older"]) {
+  for (const mode of ["duplicateHost", "shell", "foregroundShell", "dependent", "pidMismatch", "wrongTab", "reuse", "history", "draft", "queue", "priorWork", "older"]) {
     await reset(mode); r = await invoke({ task: "private work", permissions: "read only" });
     assert.equal(r.status, "blocked", mode); assert.equal(r.creation, "yes"); assert.equal(sends(await calls()).length, 0); assert.equal(operations(await calls()).length, 0); assert.equal(r.handoffRetained, true);
   }
