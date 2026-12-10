@@ -24,7 +24,7 @@ Outside Pi, or for an explicitly requested visible interactive reviewer/separate
 
 ## Pi-owned review
 
-Use `spawn` with `name`, absolute `cwd`, exact `target`, self-contained `assignment`, current `permissions` and `context`. Neon High is the default. Pass an override only when requested and advertised as a supported family-plus-thinking ID; family-only/orchestrator IDs are currently unsupported, not silently substituted. One managed conversation exists at a time, including idle: stop it before spawning another.
+Use `spawn` with `name`, absolute `cwd`, exact `target`, self-contained `assignment`, current `permissions` and `context`. Neon High is the default. Pass an override only when requested and advertised as a supported family-plus-thinking ID; family-only/orchestrator IDs are currently unsupported, not silently substituted. Dialog-capable clients, including Herdr Chat/Pi RPC, are supported; headless callers are blocked. One managed conversation exists at a time, including idle: stop it before spawning another.
 
 Choose Context grounding explicitly:
 

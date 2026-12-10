@@ -72,7 +72,7 @@ export default function (pi: ExtensionAPI) {
     if (active) return;
     const d = dialogs.shift(); if (!d) return;
     active = d;
-    const valid = () => !d.done && current(d.reviewer) && !d.reviewer.stopping && d.reviewer.peer === d.peer && d.reviewer.run === d.run && context?.mode === "tui" && context.hasUI;
+    const valid = () => !d.done && current(d.reviewer) && !d.reviewer.stopping && d.reviewer.peer === d.peer && d.reviewer.run === d.run && context?.hasUI;
     try {
       if (!valid()) { d.cancel(); return; }
       const labels = d.request.options.map((o, i) => `${i + 1}. ${o.name} [${o.kind}${o.kind.endsWith("always") ? "; PERSISTENT" : ""}]`);
@@ -201,7 +201,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.registerTool(defineTool({
     name: "agy_review", label: "AGY review", executionMode: "sequential",
-    description: "Manage one Pi-owned ACP AGY reviewer (including idle). Model overrides require an advertised family-plus-thinking ID uniquely mappable to split configuration; family-only/orchestrator IDs are unsupported. spawn accepts background work and returns starting before AGY/model/Context readiness. Terminal results, including startup failures, arrive as parent follow-ups. Continue independent work or yield with a pending update; do not poll. send requires a live idle reviewer and fresh target, assignment and current permissions. stop closes the process, not rollback. status is passive explicit inspection/recovery. TUI with supported UI is required to start; native AGY tools, settings and preconfigured MCP remain available, not inherited Pi tools/attachment/approval. Review-only instructions are NOT a sandbox. Never silently downgrade live Context, authenticate, replay a review or terminal-fallback. Parent reads and assesses the full private report; queued/observed is not acceptance.",
+    description: "Manage one Pi-owned ACP AGY reviewer (including idle). Model overrides require an advertised family-plus-thinking ID uniquely mappable to split configuration; family-only/orchestrator IDs are unsupported. spawn accepts background work and returns starting before AGY/model/Context readiness. Terminal results, including startup failures, arrive as parent follow-ups. Continue independent work or yield with a pending update; do not poll. send requires a live idle reviewer and fresh target, assignment and current permissions. stop closes the process, not rollback. status is passive explicit inspection/recovery. Dialog-capable UI (including Herdr Chat/RPC) is required to start; native AGY tools, settings and preconfigured MCP remain available, not inherited Pi tools/attachment/approval. Review-only instructions are NOT a sandbox. Never silently downgrade live Context, authenticate, replay a review or terminal-fallback. Parent reads and assesses the full private report; queued/observed is not acceptance.",
     parameters: Type.Object({
       action: Type.Union([Type.Literal("spawn"), Type.Literal("send"), Type.Literal("status"), Type.Literal("stop")]),
       id: Type.Optional(Type.String({ description: "Reviewer UUID; required for send/stop, optional for status, forbidden on spawn" })),
@@ -221,7 +221,7 @@ export default function (pi: ExtensionAPI) {
       if (p.action === "status") return result(r ? r.snapshot : [...reviewers.values()].map(r => r.snapshot));
       signal?.throwIfAborted();
       if (p.action === "stop") { await stop(r!); return result(r!.snapshot); }
-      if (ctx.mode !== "tui" || !ctx.hasUI) throw new Error("AGY review requires a TUI owner with supported UI");
+      if (!ctx.hasUI) throw new Error(`AGY review requires dialog-capable UI (mode=${ctx.mode}; hasUI=${ctx.hasUI})`);
       const epoch = generation;
       if (p.action === "spawn") {
         if ([...reviewers.values()].some(r => r.peer || r.run || r.stopping)) throw new Error("One managed conversation already exists, including idle; stop it first");

@@ -50,7 +50,7 @@ final settings.
 
 Only one conversation can remain live, **including idle**. Stop it before a new
 spawn. Reports arrive as automatic parent follow-ups; continue independent work
-or yield with a pending update instead of polling. A parent TUI-turn abort does
+or yield with a pending update instead of polling. A parent-turn abort does
 not cancel accepted work. Explicit stop, session replacement/reload, tree
 navigation and shutdown close it. Only metadata is restored from the active
 branch; no process, readiness flag, uncertain assignment or report is replayed.
@@ -82,9 +82,12 @@ reproduced or explained by the prior bounded integration probes.
 
 ## Human decisions and limits
 
-Starting requires `ctx.mode === "tui"` and `ctx.hasUI`. AGY's reverse permission
-requests appear in a local FIFO, with exact option IDs behind uniquely indexed
-labels; persistent choices are explicitly marked. Each request expires five
+Starting requires dialog-capable UI (`ctx.hasUI`), including Herdr Chat/Pi RPC
+clients that handle extension UI requests. It does not require a terminal UI;
+only the optional status widget is TUI-only. Headless callers are rejected.
+AGY's reverse permission requests use `ctx.ui.select` and appear in a local
+FIFO, with exact option IDs behind uniquely indexed labels; persistent choices
+are explicitly marked. Each request expires five
 minutes after arrival, including queue wait. Dismissal, timeout, stale owner,
 no UI and stop return cancellation, never implicit approval.
 
@@ -137,4 +140,4 @@ MCP, authentication, user configuration or private service calls occur. Controll
 clock advancement covers permission expiry/bootstrap pauses; a real long turn
 and control timeout distinguish their timer contracts. Synthetic checks protect local orchestration;
 they do not certify vendor compatibility, native hook isolation or confinement.
-Actual production TUI/vendor integration still requires separately scoped checks.
+Actual live client/vendor integration still requires separately scoped checks.

@@ -105,8 +105,8 @@ try {
     { context: { mode: 'pinned', sources: Array(33).fill('pin') } }, { unknown: true },
   ]) await assert.rejects(invalid.spawn(extra));
   assert.equal((await invalid.logs()).length, 0);
-  for (const options of [{ mode: 'rpc' }, { mode: 'json', hasUI: false }, { hasUI: false }]) {
-    const noUI = await instance({}, options); await assert.rejects(noUI.spawn(), /TUI/); assert.equal((await noUI.logs()).length, 0);
+  for (const options of [{ mode: 'rpc', hasUI: false }, { mode: 'json', hasUI: false }, { mode: 'print', hasUI: false }, { hasUI: false }]) {
+    const noUI = await instance({}, options); await assert.rejects(noUI.spawn(), /dialog-capable UI/); assert.equal((await noUI.logs()).length, 0);
   }
   const preAbort = await instance(); const pre = new AbortController();
   const unaccepted = preAbort.spawn({}, pre.signal); pre.abort(); await assert.rejects(unaccepted);
@@ -277,7 +277,7 @@ try {
 
   // Human permission fidelity, including duplicate labels/persistent choices,
   // finite arrival deadline, FIFO queue wait and stop cancellation.
-  const permissions = await instance({ scenario: 'permission-two' });
+  const permissions = await instance({ scenario: 'permission-two' }, { mode: 'rpc' });
   const modals = [];
   permissions.ctx.ui.select = (title, labels, options) => new Promise(resolve => { const modal = { title, labels, options, resolve }; modals.push(modal); options.signal.addEventListener('abort', () => resolve(undefined), { once: true }); });
   const permissionId = (await permissions.spawn()).details.reviewerId;
@@ -290,7 +290,7 @@ try {
   assert.deepEqual(answers, [{ outcome: 'selected', optionId: 'persistent-B' }, { outcome: 'selected', optionId: 'deny-C' }]);
   assert.doesNotMatch(metadata(permissions), /PERMISSION_PAYLOAD_SECRET|persistent-B/); await close(permissions, permissionId);
   for (const how of ['dismiss', 'no-ui', 'stop', 'navigate']) {
-    const item = await instance({ scenario: 'permission' }); let modal;
+    const item = await instance({ scenario: 'permission' }, { mode: how === 'dismiss' ? 'rpc' : 'tui' }); let modal;
     item.ctx.ui.select = (_t, _l, options) => new Promise(resolve => { modal = { options, resolve }; options.signal.addEventListener('abort', () => resolve(undefined), { once: true }); });
     const id = (await item.spawn()).details.reviewerId;
     if (how === 'no-ui') item.ctx.hasUI = false;
@@ -390,7 +390,7 @@ try {
   // Real SDK caller and native metadata/followUp consumer. Only the external
   // AGY process, model stream and terminal presentation are synthetic here.
   const nativeCwd = join(scratch, 'native-caller'); await mkdir(nativeCwd);
-  await writeFile(join(nativeCwd, 'fixture.json'), JSON.stringify({ projectId: randomUUID() })); await writeFile(join(nativeCwd, 'wire.jsonl'), '');
+  await writeFile(join(nativeCwd, 'fixture.json'), JSON.stringify({ projectId: randomUUID(), scenario: 'permission' })); await writeFile(join(nativeCwd, 'wire.jsonl'), '');
   const provider = join(scratch, 'synthetic-parent.ts');
   await writeFile(provider, `import {AssistantMessageEventStream} from '@earendil-works/pi-ai';
 export default pi=>{let calls=0;pi.registerProvider('agy-fixture',{api:'synthetic-agy-parent',apiKey:'synthetic',baseUrl:'http://unused.invalid',models:[{id:'parent',name:'Synthetic parent',reasoning:false,input:['text'],cost:{input:0,output:0,cacheRead:0,cacheWrite:0},contextWindow:100000,maxTokens:4096}],
@@ -401,7 +401,11 @@ streamSimple(model,context,options){const stream=new AssistantMessageEventStream
   assert.deepEqual(services.resourceLoader.getExtensions().errors, []);
   const { session } = await createAgentSessionFromServices({ services, sessionManager: SessionManager.inMemory(nativeCwd), model: modelRuntime.getModel('agy-fixture', 'parent') });
   try {
-    await session.bindExtensions({ mode: 'tui', uiContext: { notify: () => {}, setWidget: key => assert.equal(key, 'agy-review'), select: async (_title, options) => options[0] } });
+    const nativeDialogs = [];
+    await session.bindExtensions({ mode: 'rpc', uiContext: {
+      notify: () => {}, setWidget: () => assert.fail('RPC caller must not require a TUI widget'),
+      select: async (title, labels, options) => { nativeDialogs.push({ title, labels, options }); return labels[0]; },
+    } });
     const nativeTool = session.agent.state.tools.find(tool => tool.name === 'agy_review'); assert(nativeTool, 'real SDK registry exposes the registered tool');
     const nativeCall = args => nativeTool.execute(randomUUID(), args);
     const parentTurn = session.prompt('Hold the synthetic parent stream while the external review completes.');
@@ -413,6 +417,9 @@ streamSimple(model,context,options){const stream=new AssistantMessageEventStream
     globalThis.agyFixtureRelease(); await parentTurn;
     await until(async () => (await nativeCall({ action: 'status', id: nativeId })).details.latest.delivery === 'observed', 'real SDK message_end observation');
     const nativeReport = session.messages.find(m => m.role === 'custom' && m.customType === 'agy-review-report'); assert.match(nativeReport.content, /Review 1/);
+    assert.equal(nativeDialogs.length, 1, 'real RPC-mode SDK caller relays the ACP permission to its UI');
+    assert.equal(nativeDialogs[0].options.blockedKind, 'permission');
+    assert.match(nativeReport.content, /"optionId":"once-A"/, 'only the selected UI choice reaches AGY');
     const nativeMetadata = session.sessionManager.getBranch().filter(e => e.type === 'custom' && e.customType === 'agy-review-state');
     assert(nativeMetadata.some(e => e.data.latest.delivery === 'queued')); assert.equal(nativeMetadata.at(-1).data.latest.delivery, 'observed');
     assert.doesNotMatch(JSON.stringify(nativeMetadata), /SDK_ASSIGNMENT_SECRET|SDK_AUTHORITY_SECRET|FINDING_BODY_SECRET/);
@@ -421,7 +428,7 @@ streamSimple(model,context,options){const stream=new AssistantMessageEventStream
     const nativeLaunches = (await readFile(join(nativeCwd, 'wire.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse).filter(r => r.stage === 'launch');
     for (const { pid } of nativeLaunches) assert.throws(() => process.kill(pid, 0), /ESRCH/);
   } finally { globalThis.agyFixtureRelease?.(); delete globalThis.agyFixtureRelease; await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); }
-  console.log('PASS agy-review: real offline SDK caller, native busy-parent followUp queue/message_end, metadata privacy and report readback.');
+  console.log('PASS agy-review: real offline RPC-mode SDK caller and permission dialog, native busy-parent followUp queue/message_end, metadata privacy and report readback.');
   console.log('PASS agy-review: real Pi loader/schema and external ACP fixture; modes/readiness/recovery, exact model/config, acceptance/failures, private files/metadata, serial authority/output reset, permissions/FIFO, abort/stop/owner fences, real 30s control vs long turn, framing/stop reasons and save-before-followUp observation.');
 } finally {
   for (const item of instances) await item.emit({ type: 'session_shutdown', reason: 'quit' });
