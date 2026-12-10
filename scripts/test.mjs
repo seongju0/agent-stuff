@@ -56,6 +56,11 @@ try {
   assert.equal(basename(dirname(orchestrationExt[0].path)), "orchestration");
   assert.equal(loaded.extensions.filter(extension => extension.commands.has("orchestrate")).length, 1);
   assert.equal(loaded.extensions.filter(extension => extension.tools.has("subagent")).length, 1);
+  const agyReview = loaded.extensions.filter(extension => extension.tools.has("agy_review"));
+  assert.equal(agyReview.length, 1);
+  assert.equal(basename(dirname(agyReview[0].path)), "agy-review");
+  assert.deepEqual([...agyReview[0].tools.keys()], ["agy_review"]);
+  assert.equal(agyReview[0].tools.get("agy_review").definition.executionMode, "sequential");
   const piSession = loaded.extensions.filter(extension => extension.tools.has("pi_session_start"));
   assert.equal(piSession.length, 1);
   assert.equal(basename(dirname(piSession[0].path)), "pi-session");
@@ -118,6 +123,7 @@ try {
     "peer-review/README.md", "engineering/README.md",
     "engineering/code-changes.md", "engineering/codebase-design.md",
     "engineering/tests.md", "engineering/mocking.md", "engineering/observability.md",
+    "agy-review/references/interactive-session.md",
     "pi-session/references/native-chat.md",
     "pi-session/references/tui.md",
     "draft-pr/references/title-and-description.md",

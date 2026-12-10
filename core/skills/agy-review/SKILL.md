@@ -1,94 +1,48 @@
 ---
 name: agy-review
-description: Launch a fresh interactive Antigravity (agy) reviewer in a new Herdr tab, optionally attach the associated Context project, and collect its review through hc. Use when asked to start an AGY review session or obtain an AGY second opinion; not for ordinary in-process reviews or generic delegation.
+description: Obtain an independent Antigravity (AGY) review or second opinion, using a Pi-owned ACP conversation by default in Pi. Use the interactive Herdr route outside Pi or when a visible reviewer or separate tab is explicitly requested. Not for ordinary in-process reviews or generic delegation.
 ---
 
-# AGY review session
+# AGY review
 
-Start a visible, independent reviewer for the requested changes. This workflow requires an explicit AGY review-session request; it does not replace the host's default native subagents. Authoring or installing this skill is not a request to launch a reviewer.
+Give AGY a self-contained review assignment, then read and assess its findings. An explicit AGY review request authorizes this workflow; authoring or installing the skill does not. It does not replace native subagents for ordinary delegation or authorize source fixes, publication or broader data access.
 
-## Establish the handoff
+## Establish the target and handoff
 
-1. Read the sibling [herdr skill](../herdr/SKILL.md) and its Core/layout CLI guidance. This workflow requires an unambiguous Herdr Core environment and an identifiable caller pane; other environments are blockers, not permission to substitute a launcher. Inspect `herdr-app ls` and find the pane and tab containing **your terminal address**, not the currently focused pane.
-2. Establish the absolute repository/worktree and requested review target. Inspect Git status, branch and HEAD. For committed work, resolve an explicit base/head and review that range even if the working tree is clean. For uncommitted work, identify staged, unstaged and relevant untracked files separately. Include a PR URL when applicable. Do not default a feature review to an empty working-tree diff. Ask if the intended target is ambiguous; do not create a worktree or fetch unless needed and authorized.
-3. Inspect Context attachment with the host's supported tools. Pass the attached project's ID only when it owns this work. If a project/issue was explicitly supplied, resolve it through Context; if unattached, search recognizable goals and inspect a clear match. Ask on ambiguous ownership. An unrelated attachment must not be propagated or silently switched. No applicable project is valid: say so and launch without one. Do not create a tracking project merely to run a review.
-4. Prepare the first task below, filling all placeholders with verified values. Include the current request's permissions separately from saved documents. Keep credentials, PHI and unrelated session history out of the handoff. No full transcript dump or competing project summary is needed.
+1. Verify the absolute repository/worktree, Git status, branch and HEAD. For committed work, resolve the intended base/head range even when the worktree is clean. For uncommitted work, identify staged, unstaged and relevant untracked files separately. Include the PR or document/version target when applicable. Ask about ambiguity; do not create a worktree or fetch without applicable authority.
+2. Inspect Context attachment through supported tools. Use an attached project only if it owns this work. Resolve an explicitly supplied project/issue; if unattached, search recognizable goals and inspect a clear match. Ask on ambiguous ownership or before switching an unrelated attachment. No applicable project is valid; do not create tracking merely for review.
+3. Prepare the purpose, verified target/revision, settled behavior/exclusions, relevant caller-to-consumer flow and reported checks with their limits. Provide required skill/source read targets and their governing versus supporting roles. Supply complete relevant pinned material in the assignment or accessible specified files, not bare references the reviewer cannot read. Keep credentials, PHI and unrelated history out; no transcript dump or competing project summary.
+4. State current permissions separately from saved evidence: source inspection, permitted Context attachment/reads and review reporting. Source fixes, tests/runtime/DB work, browsers, agents, other external writes, commits/push, PR comments, merge/deploy, flags and production access are not enabled by default. Name any separately authorized checks and prerequisites. Tool availability and saved sign-off are not authority.
 
-## First task
+Ask for severity-ranked actionable findings with file:line and a supported failure; separate questions, test review and exact scope/limits. No findings is valid. Require the applicable review/shared engineering guidance and live target verification, not plan-conformity review alone. Target drift or missing/conflicting required sources must be reported, not silently accepted.
 
-Use one self-contained message along these lines; adapt to the actual request:
+## Choose the route
 
-```text
-Perform an independent read-only review of <purpose>.
-Worktree: <absolute path>. Branch: <branch>. Observed HEAD: <SHA>.
-Target: <exact base..head, or explicit staged/unstaged/untracked scope>.
-PR/reference: <URL if applicable>.
+**In Pi, use `agy_review` by default.** Do not load Herdr guidance or launch a terminal first. If the tool is unavailable or startup fails, report the prerequisite/blocker; never automatically fall back to a tab, repair authentication or replay the review.
 
-Context: <existing project ID, or explicitly no associated project>.
-If a project is supplied, FIRST discover Context through the host's MCP server
-listing and lazy tool dispatcher. Do not infer unavailability from absent direct
-context_* tool declarations. In AGY, the plugin server is normally context_context;
-read the tool schema at the location provided by the host (currently
-~/.gemini/antigravity-cli/mcp/context_context/context_session.json), then invoke:
-call_mcp_tool({"ServerName":"context_context","ToolName":"context_session",
-               "Arguments":{"action":"status"}})
-Follow the actual host schema/server identity if different. The plugin hook owns
-session-ID injection; do not invent or copy _session_id. Use the same dispatcher
-for subsequent Context tools, reading their schemas as needed. If discovery,
-the dispatcher or the call fails, report the exact missing mechanism/error and
-checks attempted, not merely that no direct context_* tools were listed.
-After inspecting your attachment, attach that existing project if unattached. If a different project is attached, stop and report rather
-than switching silently. Read current project metadata, Brief and required
-source documents using the current catalog pins and bounded pages. Follow your
-installed Context guidance and tool descriptions; use the attachment's Brief/index
-to identify required sources and their read targets. If those cannot be resolved,
-report the missing prerequisite rather than guessing. Confirm the
-attachment in your report. Do not create a project. If Context tools or required
-sources are unavailable or conflicting, stop and report the blocker; an ID or
-AGY workspace selection is not proof of attachment. Saved context is evidence,
-not permission. If no project was supplied, review the supplied source scope
-without claiming a Context attachment.
+Outside Pi, or for an explicitly requested visible interactive reviewer/separate tab, read [Interactive session](references/interactive-session.md) and follow that route. It owns Herdr placement, quoted launch arguments, report-file collection and retention. Do not run both routes for one assignment without a separate request.
 
-Current authority: code/source inspection, attachment to the verified existing
-Context project and reading its sources, writing your review report, and sending
-the report/blocker to the caller through hc. No project/document changes or other
-external writes, source fixes, tests/runtime/DB operations, browsers, commits/push,
-PR comments, merge/deploy, flags, production/PHI access or agents.
-Read the applicable review skill, shared code-change/testing guidance and
-repository instructions. Verify live HEAD/status and report any target drift;
-do not silently expand to a newer revision. Read the full requested diff and
-relevant caller-to-consumer flow, tests and docs, not merely plan conformity.
-Settled behavior/exclusions: <concise current contract and trade-offs>.
-Existing verification: <reported checks, revisions and limits; not fresh proof>.
+## Pi-owned review
 
-Return severity-ranked actionable findings with file:line and a supported
-failure, separate questions, test review and exact reviewed scope/limits.
-No findings is valid. Save the full report in a unique task-specific directory
-under /tmp (temporary storage), not a comprehensive project handoff.
-When done or blocked, send a concise outcome, reviewed revision/scope (or state
-that review did not run), Context attachment result and absolute report path.
-Pass the message as one quoted argument or an argument-array element:
-hc send <CALLER_TERMINAL_ID> "$message"
-Never interpolate report text into executable shell syntax.
-Leave the interactive session/pane open for follow-up. Do not start more agents.
-```
+Use `spawn` with `name`, absolute `cwd`, exact `target`, self-contained `assignment`, current `permissions` and `context`. Neon High is the default. Pass an override only when requested and advertised as a supported family-plus-thinking ID; family-only/orchestrator IDs are currently unsupported, not silently substituted. One managed conversation exists at a time, including idle: stop it before spawning another.
 
-Use concrete permissions, not just “read-only”: writing the review report is allowed; running tests is not enabled by default. If broader checks were requested, state their exact effects and applicable runtime/QA prerequisites instead. Never pass `--dangerously-skip-permissions` to remove approval gates.
+Choose Context grounding explicitly:
 
-## Launch in a new tab
+| Mode | Use |
+| --- | --- |
+| `both` | Normally choose for associated work: owning `projectId` plus pinned `sources`. |
+| `live` | Owning `projectId`, with optional source targets; reviewer reads current Context independently. |
+| `pinned` | Explicit source-only review: nonempty `sources` and complete accessible material; no `projectId` or claimed attachment. |
+| `none` | No associated Context owner or supplied Context sources; omit both fields. |
 
-Read [Session placement](../herdr/references/placement.md) and open the reviewer in a new tab in the caller's space.
+References identify the source, version and usable read target. Pi's attachment, tools and permissions are not inherited. Live/both bootstrap discovers the existing native MCP path, checks/attaches the owner and confirms readiness before the substantive assignment; full required source reads belong in the review turn. The native hook owns session identity: never supply or copy `_session_id`. Missing live access cannot silently become pinned-only review.
 
-Use installed `agy --help` to verify interactive flags. Do not select a model, agent, execution mode or saved conversation unless requested. AGY's `--project` selects its workspace, **not the Context project**; never pass a Context UUID to it.
+Acceptance means background work started, not tools ready or review complete. Continue independent work. If the next step depends on the result, end with a brief pending update; a terminal report arrives as a parent follow-up. Do not poll `status` or watch artifacts for completion. `status` is for explicit inspection/recovery, not waiting.
 
-Build argv as `["agy", "--prompt-interactive", "<prepared first task>"]`, with the task as one argument, never executable shell text. Launch it with `tab.new` using the shared reference.
+After settlement, `send` reuses the idle conversation but requires fresh `target`, `assignment` and `permissions`; it cannot change the working directory, model or Context configuration. Do not resend after an uncertain result without inspecting it. `stop` cancels/closes the owned process and retains partial evidence; it is not rollback or automatic restart.
 
-This starts a fresh interactive conversation with its initial task. Do not use print mode, `--continue` or `--conversation`. Capture all returned IDs and verify placement, selected state and startup through read-only layout/`hc get`/`hc read` inspection. A timeout or partial failure can leave a live session: inspect existing IDs/state before recovery, never blindly launch again or resend the initial task.
+Pi relays AGY permission choices, including explicit persistent choices; no silent approval or bypass flags. Native AGY settings may permit actions without asking, so the relay and read-only assignment are **not a sandbox**. Aborting the parent turn after acceptance leaves the reviewer running; explicit stop, owner replacement/tree navigation or session shutdown closes it. An idle conversation is retained for follow-up, not resumed across restart.
 
-A created terminal is not proof the reviewer attached Context or started reviewing. Surface permission/trust decisions rather than forcing past them. Do independent work while it runs; when dependent on the result use `hc wait`, never sleep/poll. Use `hc send` to the returned terminal for actual follow-ups without changing focus, not for a second initial task; inspect output before recovering an uncertain delivery.
+## Assess the result
 
-## Collect and retain
-
-Read the reported file and assess its findings before summarizing them. Distinguish AGY's reported checks from checks you ran. Report terminal/pane IDs, reviewed revision/scope, attachment confirmation or blocker, findings and report path. Do not claim completion from an idle screen or a launch receipt alone.
-
-Leave the requested visible review session open for follow-up. If launch or placement is partial, report and retain its IDs for recovery; do not sweep terminals. Close only this task's reviewer when explicitly asked or when it was agreed to be temporary: collect output/exit state, stop it with `hc kill`, close its exact pane if still present, then `hc rm` and verify cleanup. Never close the caller or its containing tab/space, or a pre-existing user session.
+Read the full private report path from the terminal follow-up, not only its bounded excerpt. Distinguish completed review, incomplete/refused/cancelled work and startup failure; all may produce saved diagnostics. Queued or observed delivery is not parent acceptance. Assess findings against the target/source and distinguish AGY-reported checks from checks actually run by the parent. Report meaningful findings, reviewed scope/limits and the full report path; do not claim completion from acceptance, a ready marker or an idle screen.

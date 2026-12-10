@@ -13,7 +13,7 @@ Portable agent skills and guidance, plus Pi-specific extensions and example sett
 
 | Skill | Purpose |
 | --- | --- |
-| [agy-review](core/skills/agy-review/SKILL.md) | Start an interactive AGY reviewer with optional Context attachment |
+| [agy-review](core/skills/agy-review/SKILL.md) | Obtain an AGY second opinion through Pi-owned ACP or an explicitly selected interactive route |
 | [checkout](core/skills/checkout/SKILL.md) | Cache and refresh repositories for inspection |
 | [deliver](core/skills/deliver/SKILL.md) | Implement, review and open a draft PR |
 | [draft-pr](core/skills/draft-pr/SKILL.md) | Create draft PRs and refine titles and descriptions |
@@ -34,6 +34,7 @@ Portable agent skills and guidance, plus Pi-specific extensions and example sett
 
 | Extension | Purpose |
 | --- | --- |
+| [agy-review](pi/extensions/agy-review/README.md) | Pi-owned ACP reviews with Context readiness and relayed permission choices |
 | [console-session](pi/extensions/console-session/README.md) | Guarded Rails consoles in owned Herdr tabs |
 | [continue](pi/extensions/continue) | Idle-only continue shortcut |
 | [move](pi/extensions/move/README.md) | Move a saved session to another directory |
