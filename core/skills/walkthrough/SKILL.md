@@ -12,8 +12,9 @@ For PR explanations, also read [PR walkthroughs](references/pr-walkthrough.md). 
 ## Approach
 
 - Lead with the central idea in a concrete user situation. Explain purpose and behavior before implementation names. Name who does what; preserve exact domain/API terms and define unfamiliar ones.
-- Answer the current question at the requested depth. Follow-ups need new information, not another overview. Omit incidental plumbing, file inventories and repeated summaries.
-- Follow one representative action from entry to outcome: callers, decisions, state changes, effects and failure boundaries. Use code names when they help navigation; a local change may need only a sentence.
+- Match scope and depth to the reader's question. For an unfamiliar or complex topic, establish the relevant whole before dissecting parts: its purpose, boundaries and main relationships. Use a small map in prose or a visual—not an exhaustive inventory. Focused questions and follow-ups may need no new overview.
+- Let the reader's purpose choose the lens and level of detail: user behavior, responsibilities, data, physical structure or another useful view. Different lenses reveal different parts of the same whole; do not mistake one view for the whole or mix levels without explaining the connection.
+- Zoom into parts that matter to the question or decision. Keep their place and relationships visible, and reconnect the detail to what it explains or changes in the whole. For behavior, follow one representative action from entry to outcome: callers, decisions, state changes, effects and failure boundaries. Use code names when they help navigation; a local change may need only a sentence.
 - Ground claims in the conversation and sources. Separate implemented, proposed and unverified behavior. Never invent actors or causes; leave them unknown when necessary. Put constraints and uncertainty beside the affected step. Explain a risk's trigger and consequence before using it to justify more work.
 - Give each block one reader question. Use lists for independent rules, tables for comparisons and flows for sequences. Replace vague praise with concrete behavior and limits. Cut repetition, not safety conditions or needed non-goals. Edit meaning, not a word blacklist.
 
