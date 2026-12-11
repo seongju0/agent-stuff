@@ -7,12 +7,13 @@ import { AcpPeer, BootstrapBudget, type Permission } from "./acp.ts";
 import { controls, fields, nonblank, prepareContext, ReadinessEvidence, uuid, validateGrounding, type Grounding } from "./readiness.ts";
 
 const ENTRY = "agy-review-state", REPORT = "agy-review-report", WIDGET = "agy-review";
+const UI_STATUS = "agy-review-ui-v1", UI_ENV = "HERDR_CHAT_AGY_REVIEW_UI_V1";
 const DEFAULT_MODEL = "gemini-4-neon-high";
 type Outcome = "running" | "completed" | "incomplete" | "cancelled" | "failed" | "interrupted";
-type Summary = { id: string; outcome: Outcome; startedAt: number; stopReason?: string; resultPath?: string; instructionPath: string; error?: string; delivery: "pending" | "queued" | "observed" | "retained" };
+type Summary = { id: string; outcome: Outcome; startedAt: number; finishedAt?: number; stopReason?: string; resultPath?: string; instructionPath: string; error?: string; delivery: "pending" | "queued" | "observed" | "retained" };
 type Snapshot = { id: string; owner: string; name: string; cwd: string; model: string; context: Grounding; directory: string; state: "starting" | "preparing_tools" | "reviewing" | "idle" | "closed" | "failed"; latest?: Summary };
 type Run = { summary: Summary; target: string; assignment: string; permissions: string; answer: string; diagnostics: string[]; qualification: string; stopReason?: string; finishing?: Promise<void> };
-type Reviewer = { snapshot: Snapshot; peer?: AcpPeer; run?: Run; controller: AbortController; pipeline?: Promise<void>; stopping?: boolean; budget?: BootstrapBudget; evidence?: ReadinessEvidence; epoch: number };
+type Reviewer = { snapshot: Snapshot; shownTarget?: { runId: string; text: string }; peer?: AcpPeer; run?: Run; controller: AbortController; pipeline?: Promise<void>; stopping?: boolean; budget?: BootstrapBudget; evidence?: ReadinessEvidence; epoch: number };
 function result(value: unknown) { const details = structuredClone(value); return { content: [{ type: "text" as const, text: JSON.stringify(details) }], details }; }
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 function validate(p: any) {
@@ -47,12 +48,50 @@ export default function (pi: ExtensionAPI) {
   const dialogs: Dialog[] = [];
   let active: Dialog | undefined;
   const current = (r: Reviewer) => r.epoch === generation && context?.sessionManager.getSessionId() === r.snapshot.owner && reviewers.get(r.snapshot.id) === r;
-  function widget() {
-    if (context?.mode !== "tui" || !context.hasUI) return;
-    const r = [...reviewers.values()].find(r => r.peer || r.run || r.stopping) ?? [...reviewers.values()].at(-1);
-    context.ui.setWidget(WIDGET, r ? [`AGY review · ${r.snapshot.name} · ${r.stopping ? "stopping" : r.snapshot.state} · ${r.snapshot.model}${r.snapshot.latest ? ` · ${r.snapshot.latest.outcome}` : ""}`] : undefined);
+  const selected = () => [...reviewers.values()].find(r => r.peer || r.run || r.stopping) ?? [...reviewers.values()].at(-1);
+  function plain(text: string, limit: number) {
+    const points = [...text.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").replace(/\s+/g, " ").trim()];
+    return points.length > limit ? points.slice(0, limit - 1).join("") + "…" : points.join("");
   }
-  function persist(r: Reviewer) { if (!current(r)) return; pi.appendEntry(ENTRY, structuredClone(r.snapshot)); widget(); }
+  function projection(r: Reviewer) {
+    const s = r.snapshot, run = s.latest;
+    if (!run) return null;
+    const name = plain(s.name, 64);
+    // Presentation bounds must not change the accepted execution/model contract.
+    if (!name || !s.model || s.model.length > 128 || /[\s\x00-\x1f\x7f-\x9f]/.test(s.model)) return null;
+    const finishing = r.run?.summary === run && run.outcome !== "running";
+    const live = Boolean(r.peer || r.run || r.stopping);
+    const report = !finishing && run.resultPath && isAbsolute(run.resultPath) && run.resultPath.length <= 4096 && !/[\x00-\x1f\x7f-\x9f]/.test(run.resultPath) && run.resultPath.endsWith(".md") ? run.resultPath : null;
+    return {
+      reviewerId: s.id, runId: run.id, name, model: s.model,
+      state: r.stopping ? "stopping" : s.state, live,
+      waiting: live && [...dialogs, ...(active ? [active] : [])].some(d => d.reviewer === r && !d.done),
+      startedAt: run.startedAt, finishedAt: finishing ? null : run.finishedAt ?? null,
+      outcome: finishing ? "running" : run.outcome,
+      target: r.shownTarget?.runId === run.id ? plain(r.shownTarget.text, 200) || null : null,
+      report, delivery: finishing ? "pending" : run.delivery,
+    };
+  }
+  function publish(ctx: ExtensionContext, review: ReturnType<typeof projection>) {
+    if (ctx.mode !== "rpc" || !ctx.hasUI || process.env[UI_ENV] !== "1" || process.env.PI_SUBAGENT === "1") return;
+    try {
+      const envelope = { version: 1, sessionId: ctx.sessionManager.getSessionId(), review };
+      let text = JSON.stringify(envelope);
+      if (Buffer.byteLength(text, "utf8") > 8192) text = JSON.stringify({ ...envelope, review: null });
+      ctx.ui.setStatus(UI_STATUS, text);
+    } catch { /* Presentation failure cannot fail a run or metadata save. */ }
+  }
+  function present() {
+    if (!context?.hasUI) return;
+    const r = selected();
+    if (context.mode === "tui") {
+      context.ui.setWidget(WIDGET, r ? [`AGY review · ${r.snapshot.name} · ${r.stopping ? "stopping" : r.snapshot.state} · ${r.snapshot.model}${r.snapshot.latest ? ` · ${r.snapshot.latest.outcome}` : ""}`] : undefined);
+      return;
+    }
+    // Include projection construction in the presentation-only failure boundary.
+    try { publish(context, r ? projection(r) : null); } catch { /* Presentation only. */ }
+  }
+  function persist(r: Reviewer) { if (!current(r)) return; pi.appendEntry(ENTRY, structuredClone(r.snapshot)); present(); }
   function cancelDialogs(r?: Reviewer) { for (const d of [...dialogs, ...(active ? [active] : [])]) if (!r || d.reviewer === r) d.cancel(); }
   function permission(r: Reviewer, peer: AcpPeer, request: Permission): Promise<any> {
     return new Promise(resolve => {
@@ -61,11 +100,11 @@ export default function (pi: ExtensionAPI) {
         if (d.done) return;
         d.done = true; clearTimeout(d.timer); d.controller.abort(); d.release();
         const index = dialogs.indexOf(d); if (index >= 0) dialogs.splice(index, 1);
-        resolve(value);
+        present(); resolve(value);
       };
       d.cancel = () => d.settle({ outcome: "cancelled" });
       d.timer = setTimeout(d.cancel, 300_000);
-      dialogs.push(d); void drain();
+      dialogs.push(d); present(); void drain();
     });
   }
   async function drain() {
@@ -88,6 +127,7 @@ export default function (pi: ExtensionAPI) {
   }
   async function finish(r: Reviewer, run: Run, outcome: Outcome, diagnostic?: string) {
     if (run.finishing) return run.finishing;
+    run.summary.finishedAt = Date.now();
     run.summary.outcome = outcome; run.summary.stopReason = run.stopReason; run.summary.delivery = "retained";
     if (diagnostic) { run.diagnostics.push(diagnostic); run.summary.error = "Run diagnostic recorded in the private report."; }
     run.finishing = (async () => {
@@ -154,13 +194,13 @@ export default function (pi: ExtensionAPI) {
   }
   async function stop(r: Reviewer) {
     if (r.stopping) throw new Error("Reviewer is already stopping");
-    r.stopping = true; r.controller.abort(); cancelDialogs(r); widget();
+    r.stopping = true; r.controller.abort(); cancelDialogs(r); present();
     try {
       await r.peer?.stop();
       await r.pipeline;
       r.peer = undefined; r.snapshot.state = "closed";
       if (current(r)) persist(r);
-    } finally { r.stopping = false; widget(); }
+    } finally { r.stopping = false; present(); }
   }
   async function cleanup(save: boolean) {
     const old = [...reviewers.values()], ctx = context;
@@ -168,6 +208,7 @@ export default function (pi: ExtensionAPI) {
     for (const p of pending.values()) p.summary.delivery = "retained";
     pending.clear(); cancelDialogs();
     if (ctx?.mode === "tui" && ctx.hasUI) ctx.ui.setWidget(WIDGET, undefined);
+    if (ctx) publish(ctx, null);
     context = undefined;
     await Promise.all(old.map(async r => {
       r.controller.abort();
@@ -185,7 +226,7 @@ export default function (pi: ExtensionAPI) {
       if (snapshot.latest) { if (snapshot.latest.outcome === "running") snapshot.latest.outcome = "interrupted"; if (["pending", "queued"].includes(snapshot.latest.delivery)) snapshot.latest.delivery = "retained"; }
       reviewers.set(snapshot.id, { snapshot, controller: new AbortController(), epoch: generation });
     }
-    widget();
+    present();
   }
   pi.on("session_start", (_e, ctx) => restore(ctx));
   pi.on("session_tree", (_e, ctx) => restore(ctx));
@@ -235,6 +276,8 @@ export default function (pi: ExtensionAPI) {
       const summary: Summary = { id: randomUUID(), outcome: "running", startedAt: Date.now(), instructionPath: "", delivery: "pending" };
       summary.instructionPath = join(reviewer.snapshot.directory, `${summary.id}-instructions.md`);
       const run: Run = { summary, target: p.target, assignment: p.assignment, permissions: p.permissions, answer: "", diagnostics: [], qualification: "not yet verified" };
+      const previousTarget = reviewer.shownTarget;
+      reviewer.shownTarget = { runId: summary.id, text: p.target };
       reviewer.run = run;
       let instructionCreated = false;
       try {
@@ -250,7 +293,7 @@ export default function (pi: ExtensionAPI) {
         reviewer.pipeline = new Promise<void>(resolve => setImmediate(resolve)).then(() => pipeline(reviewer, run));
         return result({ reviewerId: reviewer.snapshot.id, runId: summary.id, accepted: true, state: "starting", nextAction: "Background work accepted, not AGY readiness or completion. Continue independent work or end this response with a pending update; a terminal report automatically resumes the parent. Do not poll or claim completion while required findings are pending." });
       } catch (error) {
-        reviewer.run = undefined;
+        reviewer.run = undefined; reviewer.shownTarget = previousTarget;
         if (p.action === "spawn") { reviewer.snapshot.state = "closed"; if (current(reviewer)) reviewers.delete(reviewer.snapshot.id); }
         // Only this successfully created, unaccepted run's file is ours to remove.
         // A failed exclusive create (including EEXIST) must never unlink its target.

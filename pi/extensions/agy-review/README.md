@@ -100,8 +100,9 @@ the cause or guarantee publication on every second turn.
 ## Human decisions and limits
 
 Starting requires dialog-capable UI (`ctx.hasUI`), including Herdr Chat/Pi RPC
-clients that handle extension UI requests. It does not require a terminal UI;
-only the optional status widget is TUI-only. Headless callers are rejected.
+clients that handle extension UI requests. It does not require a terminal UI.
+The optional terminal status widget is unchanged; native chat activity is described
+below. Headless callers are rejected.
 The default [native bypass flag](https://antigravity.google/docs/ide/extensions/acp/)
 auto-approves tool permission requests, including commands, file changes and
 MCP operations. It is not a read-only grant; the vendor recommends a sandboxed
@@ -131,6 +132,33 @@ updates for up to two seconds, then closes stdin; EOF cleanup escalates after
 one second to SIGTERM and two more seconds to SIGKILL (owned POSIX process group,
 direct process on Windows). Cleanup is idempotent, not proof detached descendants
 or external effects disappeared.
+
+## Herdr chat activity (optional RPC projection)
+
+A supporting Herdr chat host advertises `HERDR_CHAT_AGY_REVIEW_UI_V1=1`.
+Only a primary RPC session with UI (not `PI_SUBAGENT=1`) then publishes
+`ctx.ui.setStatus` under the reserved `agy-review-ui-v1` key. Without that
+advertisement nothing is published. TUI keeps its existing widget.
+
+The closed JSON envelope is `{version:1, sessionId, review}`, at most 8 KiB UTF-8.
+`review` is null or contains `reviewerId`, `runId`, `name`, `model`, `state`,
+`live`, `waiting`, `startedAt`, `finishedAt`, `outcome`, `target`, `report` and
+`delivery`. Names and targets are flattened and bounded (64/200 code points).
+The selected reviewer is the live one, otherwise the last retained reviewer.
+`live` reflects the owner's peer/run/stopping handles, not a process-health or
+continuous-progress probe. Waiting reflects actual queued/active permission
+dialogs. Finalization stays running until report writing and notification settle;
+only a successfully saved private report supplies a link. Delivery remains
+separate from the outcome and never means parent acceptance.
+
+Assignment, authority, raw permission/tool arguments, cwd, Context identifiers,
+instruction paths and diagnostics are never projected. The display target is
+kept only in memory for its run, never journaled; after restore it is unavailable.
+Restored metadata is always closed and not live, with interrupted runs qualified
+as such. Additive `Summary.finishedAt` freezes known finish timing; old snapshots
+without it remain readable with unknown duration. Session cleanup clears the
+old session's presentation before releasing it. Publication failures affect only
+presentation, never execution or metadata/report delivery.
 
 ## Reports and verification
 

@@ -30,7 +30,7 @@ async function instance(cfg = {}, options = {}) {
   await writeFile(join(cwd, 'fixture.json'), JSON.stringify({ projectId, ...cfg }));
   await writeFile(join(cwd, 'wire.jsonl'), '');
   const runtime = createExtensionRuntime();
-  const state = { id: options.id ?? randomUUID(), branch: structuredClone(options.branch ?? []), reports: [], queue: [], busy: false, widgets: new Map([['subagent', 'native-untouched']]), dialogs: [] };
+  const state = { id: options.id ?? randomUUID(), branch: structuredClone(options.branch ?? []), reports: [], queue: [], busy: false, widgets: new Map([['subagent', 'native-untouched']]), statuses: [], dialogs: [] };
   runtime.appendEntry = (customType, data) => state.branch.push({ type: 'custom', customType, id: `entry-${++entries}`, data: structuredClone(data) });
   const loaded = await loadExtensions([options.entry ?? join(directory, '../index.ts')], cwd, createEventBus(), runtime);
   assert.deepEqual(loaded.errors, []);
@@ -44,6 +44,7 @@ async function instance(cfg = {}, options = {}) {
     // No use of parent's project trust as proof about the AGY target cwd.
     isProjectTrusted: () => { throw new Error('Parent trust must not be used as AGY target proof'); },
     ui: {
+      setStatus: (key, text) => state.statuses.push({ key, text, entries: state.branch.filter(e => e.customType === 'agy-review-state').length }),
       setWidget: (key, value) => { assert.equal(key, 'agy-review'); if (value) state.widgets.set(key, value); else state.widgets.delete(key); },
       select: async (title, labels, options) => { state.dialogs.push({ title, labels, options }); return labels[0]; },
     },
@@ -72,6 +73,8 @@ async function gone(item) {
 async function close(item, id) { await item.call({ action: 'stop', id }); await gone(item); }
 async function reportFile(item, report) { return readFile(report.message.details.resultPath, 'utf8'); }
 function metadata(item) { return JSON.stringify(item.state.branch.filter(e => e.customType === 'agy-review-state')); }
+const activity = item => item.state.statuses.filter(s => s.key === 'agy-review-ui-v1').map(s => JSON.parse(s.text));
+const latestActivity = item => activity(item).at(-1)?.review;
 try {
   process.env.HOME = join(scratch, 'home');
   process.env.PI_CODING_AGENT_DIR = join(scratch, 'agent');
@@ -85,6 +88,8 @@ try {
   await cp(join(directory, 'fake-agy.mjs'), join(bin, 'agy')); await chmod(join(bin, 'agy'), 0o700);
   process.env.PATH = `${bin}:${original.PATH}`;
   clearExtensionCache();
+  process.env.HERDR_CHAT_AGY_REVIEW_UI_V1 = '1';
+  delete process.env.PI_SUBAGENT;
 
   // Input/schema validation never launches or writes a hidden process.
   const invalid = await instance();
@@ -106,7 +111,7 @@ try {
   ]) await assert.rejects(invalid.spawn(extra));
   assert.equal((await invalid.logs()).length, 0);
   for (const options of [{ mode: 'rpc', hasUI: false }, { mode: 'json', hasUI: false }, { mode: 'print', hasUI: false }, { hasUI: false }]) {
-    const noUI = await instance({}, options); await assert.rejects(noUI.spawn(), /dialog-capable UI/); assert.equal((await noUI.logs()).length, 0);
+    const noUI = await instance({}, options); await assert.rejects(noUI.spawn(), /dialog-capable UI/); assert.equal((await noUI.logs()).length, 0); assert.deepEqual(activity(noUI), []);
   }
   const preAbort = await instance(); const pre = new AbortController();
   const unaccepted = preAbort.spawn({}, pre.signal); pre.abort(); await assert.rejects(unaccepted);
@@ -114,6 +119,66 @@ try {
   const abortedFiles = await readdir(join(process.env.PI_CODING_AGENT_DIR, 'agy-reviews'), { recursive: true });
   assert.deepEqual(abortedFiles.filter(path => path.startsWith(preAbort.state.id) && path.endsWith('-instructions.md')), [], 'unaccepted abort leaves no private instruction-body residue');
   const badCwd = await instance(); await assert.rejects(badCwd.spawn({ cwd: join(scratch, 'missing') })); assert.deepEqual(await badCwd.status(), []);
+
+  // Optional RPC projection uses the actual owner/ACP lifecycle, not status polling.
+  const activityRun = await instance({ scenario: 'permission' }, { mode: 'rpc' });
+  assert.deepEqual(activity(activityRun), [{ version: 1, sessionId: activityRun.state.id, review: null }], 'empty restore clears presentation');
+  activityRun.state.busy = true;
+  let activityModal;
+  activityRun.ctx.ui.select = (_title, labels, options) => new Promise(resolve => {
+    activityModal = { labels, options, resolve };
+    options.signal.addEventListener('abort', () => resolve(undefined), { once: true });
+  });
+  const activityId = (await activityRun.spawn({ name: 'fixture\u0085review', target: '  multiline\n target\u0085revision  ', context: { mode: 'live', projectId: activityRun.projectId } })).details.reviewerId;
+  await until(() => activityModal);
+  const atModal = activityRun.state.statuses.at(-1);
+  assert.equal(latestActivity(activityRun).waiting, true);
+  const journalAtModal = atModal.entries, afterModal = activityRun.state.statuses.length;
+  activityModal.resolve(activityModal.labels[0]);
+  await until(() => activityRun.state.statuses.slice(afterModal).some(s => JSON.parse(s.text).review?.waiting === false));
+  const settledWait = activityRun.state.statuses.slice(afterModal).find(s => s.entries === journalAtModal && JSON.parse(s.text).review?.waiting === false);
+  assert(settledWait, 'dialog settle republishes without another metadata entry');
+  await activityRun.terminal();
+  await until(() => latestActivity(activityRun)?.outcome === 'completed');
+  const projected = latestActivity(activityRun), activitySnap = await activityRun.status(activityId);
+  assert.deepEqual(projected, {
+    reviewerId: activityId, runId: activitySnap.latest.id, name: 'fixture review', model: 'gemini-4-neon-high',
+    state: 'idle', live: true, waiting: false, startedAt: activitySnap.latest.startedAt, finishedAt: activitySnap.latest.finishedAt,
+    outcome: 'completed', target: 'multiline target revision', report: activitySnap.latest.resultPath, delivery: 'queued',
+  });
+  assert(projected.finishedAt >= projected.startedAt);
+  const sequence = activity(activityRun).flatMap(e => e.review ? [e.review] : []);
+  assert.deepEqual([...new Set(sequence.map(r => r.state))], ['starting', 'preparing_tools', 'reviewing', 'idle']);
+  assert(sequence.some(r => r.state === 'idle' && r.outcome === 'running' && r.finishedAt === null && r.report === null && r.delivery === 'pending'), 'finishing cannot claim a saved report or settled delivery');
+  const waitingPublication = activityRun.state.statuses.findIndex(s => JSON.parse(s.text).review?.waiting);
+  assert.equal(activityRun.state.statuses[waitingPublication - 1].entries, activityRun.state.statuses[waitingPublication].entries, 'dialog push does not append metadata');
+  await activityRun.drain();
+  assert.equal(latestActivity(activityRun).delivery, 'observed');
+  assert.doesNotMatch(JSON.stringify(activityRun.state.statuses), /ASSIGNMENT_SECRET|AUTHORITY_SECRET|PERMISSION_PAYLOAD_SECRET|FINDING_BODY_SECRET|instructionPath|projectId|diagnostics|cwd/);
+  assert.doesNotMatch(metadata(activityRun), /multiline|fixture review/, 'display target/name are not persisted in place of owner metadata');
+  for (const status of activityRun.state.statuses) {
+    assert.equal(Buffer.byteLength(status.text, 'utf8') <= 8192, true);
+    assert.equal(JSON.parse(status.text).sessionId, activityRun.state.id);
+  }
+  assert.equal(activityRun.state.widgets.has('agy-review'), false, 'RPC never calls setWidget');
+  await close(activityRun, activityId);
+  assert.equal(latestActivity(activityRun).live, false); assert.equal(latestActivity(activityRun).state, 'closed');
+  const clearAt = activityRun.state.statuses.length;
+  const activityShutdown = activityRun.emit({ type: 'session_shutdown', reason: 'reload' });
+  assert.equal(activityRun.state.statuses.length, clearAt + 1, 'old-session clear is synchronous before cleanup awaits');
+  assert.equal(latestActivity(activityRun), null); await activityShutdown;
+
+  // Same real flow, no RPC projection without every capability gate.
+  for (const gate of ['tui', 'env-off', 'subagent']) {
+    if (gate === 'env-off') delete process.env.HERDR_CHAT_AGY_REVIEW_UI_V1;
+    if (gate === 'subagent') process.env.PI_SUBAGENT = '1';
+    const item = await instance({ scenario: 'permission' }, { mode: gate === 'tui' ? 'tui' : 'rpc' });
+    const id = (await item.spawn()).details.reviewerId; await item.terminal();
+    if (gate === 'tui') assert.deepEqual(item.state.widgets.get('agy-review'), ['AGY review · fixture-review · idle · gemini-4-neon-high · completed']);
+    await close(item, id); await item.emit({ type: 'session_shutdown', reason: 'reload' });
+    assert.deepEqual(activity(item), [], gate);
+    process.env.HERDR_CHAT_AGY_REVIEW_UI_V1 = '1'; delete process.env.PI_SUBAGENT;
+  }
 
   // Both-mode: real bootstrap evidence, opaque attach, exact Neon split config,
   // output-only answer, private artifacts, busy follow-up queue/consumer.
@@ -300,10 +365,17 @@ try {
   await until(async () => (await navigation.logs()).some(row => row.stage === 'held'));
   navigation.state.branch = []; await navigation.emit({ type: 'session_tree', newLeafId: null });
   assert.deepEqual(await navigation.status(), []); assert.equal(navigation.state.reports.length, 0); await gone(navigation);
-  const shutdown = await instance({ scenario: 'review-hold' }); const sh = (await shutdown.spawn()).details;
+  const shutdown = await instance({ scenario: 'review-hold' }, { mode: 'rpc' }); const sh = (await shutdown.spawn()).details;
   await until(async () => (await shutdown.logs()).some(row => row.stage === 'held'));
   await shutdown.emit({ type: 'session_shutdown', reason: 'reload' }); await gone(shutdown);
-  const restored = await instance({}, { id: shutdown.state.id, branch: shutdown.state.branch });
+  const restored = await instance({}, { mode: 'rpc', id: shutdown.state.id, branch: shutdown.state.branch });
+  assert.equal(latestActivity(restored).live, false); assert.equal(latestActivity(restored).state, 'closed');
+  assert.equal(latestActivity(restored).outcome, 'interrupted'); assert.equal(latestActivity(restored).target, null);
+  // Legacy branch snapshots without additive timing remain readable, with unknown duration.
+  const legacyBranch = structuredClone(shutdown.state.branch);
+  for (const entry of legacyBranch) if (entry.data?.latest) delete entry.data.latest.finishedAt;
+  const legacy = await instance({}, { mode: 'rpc', id: shutdown.state.id, branch: legacyBranch });
+  assert.equal(latestActivity(legacy).finishedAt, null); assert.equal(latestActivity(legacy).live, false);
   assert.equal((await restored.status(sh.reviewerId)).state, 'closed'); assert.equal((await restored.status(sh.reviewerId)).latest.outcome, 'interrupted');
   assert.equal(restored.state.reports.length, 0); assert.equal((await restored.logs()).length, 0);
   const different = await instance({}, { branch: shutdown.state.branch }); assert.deepEqual(await different.status(), []);
@@ -410,15 +482,23 @@ try {
 
   // Notification failure retains execution evidence without replay. Observation
   // cannot rewrite a newer run or a replacement owner's state.
-  const failedNotify = await instance(); failedNotify.runtime.sendMessage = () => { throw new Error('Synthetic notification failure'); };
+  const failedNotify = await instance({}, { mode: 'rpc' });
+  const recordStatus = failedNotify.ctx.ui.setStatus;
+  failedNotify.ctx.ui.setStatus = (...args) => { recordStatus(...args); throw new Error('Synthetic presentation failure'); };
+  failedNotify.runtime.sendMessage = () => { throw new Error('Synthetic notification failure'); };
   const notifyId = (await failedNotify.spawn()).details.reviewerId;
   await until(async () => (await failedNotify.status(notifyId)).latest.error?.includes('notification failed'));
   const notify = await failedNotify.status(notifyId); assert.equal(notify.latest.outcome, 'completed'); assert.match(await readFile(notify.latest.resultPath, 'utf8'), /Review 1/);
+  await until(() => latestActivity(failedNotify)?.outcome === 'completed');
+  assert.equal(latestActivity(failedNotify).report, notify.latest.resultPath); assert.equal(latestActivity(failedNotify).delivery, 'retained');
+  assert.match((await failedNotify.status(notifyId)).latest.error, /^Report notification failed;/, 'UI failures cannot masquerade as metadata errors');
   assert.equal((await failedNotify.logs()).filter(r => r.stage === 'review').length, 1); await close(failedNotify, notifyId);
-  const saveFail = await instance({ scenario: 'review-hold' }); const saveId = (await saveFail.spawn()).details.reviewerId;
+  const saveFail = await instance({ scenario: 'review-hold' }, { mode: 'rpc' }); const saveId = (await saveFail.spawn()).details.reviewerId;
   await until(async () => (await saveFail.logs()).some(r => r.stage === 'held'));
   const saveSnap = await saveFail.status(saveId); await rm(saveSnap.directory, { recursive: true }); await writeFile(saveSnap.directory, 'not a directory');
-  await release(saveFail); const failedSaveReport = await saveFail.terminal(); assert.match(failedSaveReport.message.content, /could not be saved/); assert.equal((await saveFail.status(saveId)).latest.outcome, 'completed'); await close(saveFail, saveId);
+  await release(saveFail); const failedSaveReport = await saveFail.terminal(); assert.match(failedSaveReport.message.content, /could not be saved/); assert.equal((await saveFail.status(saveId)).latest.outcome, 'completed');
+  await until(() => latestActivity(saveFail)?.outcome === 'completed'); assert.equal(latestActivity(saveFail).report, null);
+  await close(saveFail, saveId);
   const queued = await instance(); queued.state.busy = true; const qid = (await queued.spawn()).details.reviewerId;
   const old = await queued.terminal();
   await queued.call({ action: 'send', id: qid, target: 'new', assignment: 'new', permissions: 'new' }); await queued.terminal(2);
