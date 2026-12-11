@@ -21,11 +21,20 @@ export function validateGrounding(raw: Grounding): Grounding {
 export class ReadinessEvidence {
   private calls = new Map<string, any>();
   text = "";
+  constructor(private initialization = false) {}
   observe(update: Update) {
     if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") this.text += update.content.text;
     if (["tool_call", "tool_call_update"].includes(update.sessionUpdate)) {
       if (!nonblank(update.toolCallId)) throw new Error("Context bootstrap tool update lacks toolCallId");
-      this.calls.set(update.toolCallId, { ...this.calls.get(update.toolCallId), ...update });
+      const call = { ...this.calls.get(update.toolCallId), ...update };
+      this.calls.set(update.toolCallId, call);
+      if (this.initialization) {
+        const input = this.input(call);
+        // Schema inspection can name a Context tool without invoking it. The
+        // native lazy call carries Arguments; direct Context calls name the tool.
+        if (/^context_/.test(input?.ToolName ?? "") && Object.hasOwn(input, "Arguments") || /^context_\w+$/.test(call.title ?? "")) throw new Error("Context initialization attempted a Context operation; setup not authorized in this turn");
+        if (call.status === "failed") throw new Error("Native Context initialization tool failed; no setup or retry");
+      }
     }
   }
   private input(call: any) {
@@ -84,15 +93,28 @@ export class ReadinessEvidence {
   }
 }
 
+export function initializationPrompt() {
+  return "INITIALIZE NATIVE TOOLS ONLY. This read-only primer is a separate turn before Context setup. Inspect only the host-declared lazy dispatcher/schema surface if available. Do not invoke Context operations (including context_session status), attach, read projects/documents, read assignment/source files or begin a substantive review. Do not invent tool names, session identity or a dispatcher. Missing dispatcher on this first turn is permitted: report what is declared or absent, then end the turn. Auth, denial, disabled tools or schema errors: stop and report; do not repair or bypass. This turn is only an initialization boundary, never Context readiness evidence.";
+}
+
 export function bootstrapPrompt(project: string, recovery?: "late_publication" | "uncertain_attach") {
   return `PREPARE CONTEXT ONLY. No substantive review or full document reads in this turn. Discover the actual host-provided lazy Context dispatcher/server and read the context_session schema. Never supply _session_id; native hooks own conversation identity. Call actual context_session status. If attached to any project other than ${project}, stop and report the mismatch; never switch. ${recovery === "uncertain_attach" ? "READ-ONLY RECOVERY: only status; do not attach again. Proceed only if status confirms the expected project." : `If unattached, attach this supplied existing owner ${project}, then call status again confirming selected.id. No create/update/save/acknowledge actions.`} Missing/initializing dispatcher: report the observed discovery failure. Auth, denial, disabled tools or schema errors: stop, do not repair or bypass. Tool availability is not action authority. ${recovery === "late_publication" ? "The previous preparatory turn settled; repeat safe discovery/status only, attaching solely if current status is unattached." : ""}`;
 }
 
 export async function prepareContext(peer: AcpPeer, grounding: Grounding, budget: BootstrapBudget,
   observe: (evidence?: ReadinessEvidence) => void, checkCurrent: () => void, diagnostics: (text: string) => void) {
-  if (!["live", "both"].includes(grounding.mode)) return `${grounding.mode}: no live attachment requested or verified; native MCP remains available`;
+  if (!["live", "both"].includes(grounding.mode)) return `${grounding.mode}: no live attachment requested or verified; native MCP readiness not checked`;
   let recovery: "late_publication" | "uncertain_attach" | undefined;
   try {
+    checkCurrent(); budget.controller.signal.throwIfAborted();
+    const initialization = new ReadinessEvidence(true); observe(initialization);
+    let stop: string | undefined;
+    try { stop = await peer.prompt(initializationPrompt(), budget.controller.signal); }
+    finally { diagnostics(`Initialization (${stop ?? "interrupted"}):\n${initialization.text}`); }
+    checkCurrent(); budget.controller.signal.throwIfAborted();
+    if (stop !== "end_turn") throw new Error(`Context initialization stopped with ${stop}; no setup or retry`);
+    // The primer's end_turn is only a phase boundary. Setup still needs a
+    // completed native expected-owner status, with at most one qualified recovery.
     for (let attempt = 0; attempt < 2; attempt++) {
       checkCurrent(); budget.controller.signal.throwIfAborted();
       const evidence = new ReadinessEvidence(); observe(evidence);

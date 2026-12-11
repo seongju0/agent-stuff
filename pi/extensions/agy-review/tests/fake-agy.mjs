@@ -8,7 +8,7 @@ const cwd = process.cwd();
 const cfg = JSON.parse(readFileSync(join(cwd, 'fixture.json'), 'utf8'));
 const log = data => appendFileSync(join(cwd, 'wire.jsonl'), JSON.stringify({ pid: process.pid, ...data }) + '\n');
 const sessionId = randomUUID();
-let bootstrap = 0, reviews = 0, pending, permissionIds = 0;
+let initialized = false, bootstrap = 0, reviews = 0, pending, permissionIds = 0;
 const permissionReplies = new Map();
 const options = [
   { optionId: 'once-A', name: 'Allow', kind: 'allow_once' },
@@ -44,8 +44,22 @@ function permission() {
 async function prompt(frame) {
   pending = frame.id;
   const text = frame.params.prompt[0].text;
+  if (text.startsWith('INITIALIZE NATIVE TOOLS ONLY.')) {
+    log({ stage: 'initialization', text });
+    // Model the observed first-turn absence, not a claim about vendor publication.
+    chunk('INITIALIZATION_ONLY_TEXT: call_mcp_tool dispatcher unavailable on this first turn');
+    if (cfg.scenario === 'initialization-hold') return;
+    if (cfg.scenario === 'initialization-context') status(cfg.projectId);
+    if (cfg.scenario === 'initialization-failed') update({ sessionUpdate: 'tool_call', toolCallId: randomUUID(), status: 'failed', title: 'inspect native dispatcher schema', rawOutput: 'Permission denied' });
+    initialized = true;
+    pending = undefined; return result(frame.id, { stopReason: cfg.initializationStop ?? 'end_turn' });
+  }
   const preparing = text.startsWith('PREPARE CONTEXT ONLY.');
   if (preparing) {
+    if (!initialized) {
+      chunk('Context dispatcher unavailable: initialization turn required');
+      pending = undefined; return result(frame.id, { stopReason: 'end_turn' });
+    }
     bootstrap++;
     log({ stage: 'bootstrap', number: bootstrap, text });
     chunk('BOOTSTRAP_ONLY_TEXT');

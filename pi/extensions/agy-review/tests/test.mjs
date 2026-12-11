@@ -129,39 +129,56 @@ try {
   assert.match(report.message.content, /truncated/); assert(report.message.content.length < 10000);
   const full = await reportFile(both, report);
   assert.match(full, /X{12000}/); assert.match(full, /Outcome: completed/); assert.match(full, /Target: TARGET_SECRET revision1/);
-  assert.doesNotMatch(full.split('## Review answer')[1], /BOOTSTRAP_ONLY_TEXT|PRIVATE_THOUGHT/);
+  assert.doesNotMatch(full.split('## Review answer')[1], /INITIALIZATION_ONLY_TEXT|BOOTSTRAP_ONLY_TEXT|PRIVATE_THOUGHT/);
   const launch = (await both.logs()).find(r => r.stage === 'launch');
+  assert.deepEqual(launch.args, ['acp', '--dangerously-skip-permissions'], 'new reviewers use AGY native permission bypass by default');
   assert.equal(launch.inheritedContextIdentity, false); assert.equal(launch.inheritedPiIdentity, false);
   assert.equal(process.env.CONTEXT_SESSION_ID, 'SYNTHETIC-PARENT-CONTEXT-BINDING', 'child environment filtering does not mutate the parent');
   const wire = frames(await both.logs());
   assert.deepEqual(wire.find(f => f.method === 'initialize').params, { protocolVersion: 1, clientInfo: { name: 'pi-agy-review', version: '1.0.0' }, clientCapabilities: {} });
   assert.deepEqual(wire.find(f => f.method === 'session/new').params, { cwd: both.cwd, mcpServers: [] });
   assert.deepEqual(wire.filter(f => f.method === 'session/set_config_option').map(f => [f.params.configId, f.params.value]), [['model', 'gemini-4-neon'], ['thought_level', 'high']]);
-  assert.equal(wire.filter(f => f.method === 'session/prompt').length, 2);
-  const bootstrap = (await both.logs()).find(r => r.stage === 'bootstrap').text;
+  assert.equal(wire.filter(f => f.method === 'session/prompt').length, 3);
+  const startupLogs = await both.logs();
+  assert.deepEqual(startupLogs.filter(r => ['initialization', 'bootstrap', 'review'].includes(r.stage)).map(r => r.stage), ['initialization', 'bootstrap', 'review']);
+  const initializationIndex = startupLogs.findIndex(r => r.stage === 'initialization');
+  const setupIndex = startupLogs.findIndex(r => r.stage === 'bootstrap');
+  const primer = startupLogs.slice(initializationIndex, setupIndex);
+  assert.doesNotMatch(primer[0].text, new RegExp(`${both.projectId}|TARGET_SECRET|ASSIGNMENT_SECRET|AUTHORITY_SECRET|pin184`));
+  assert.equal(primer.some(r => r.frame?.params?.update?.rawInput?.ToolName?.startsWith('context_')), false, 'no Context calls during initialization');
+  assert(primer.some(r => r.direction === 'out' && r.frame.result?.stopReason === 'end_turn'), 'initialization settles before Context setup');
+  const reviewIndex = startupLogs.findIndex(r => r.stage === 'review');
+  assert(startupLogs.slice(setupIndex, reviewIndex).some(r => {
+    const update = r.frame?.params?.update;
+    return update?.sessionUpdate === 'tool_call_update' && update.status === 'completed' && update.content?.some(c => c.content?.text === JSON.stringify({ selected: { id: both.projectId } }));
+  }), 'completed native expected-owner status precedes substantive instruction read');
+  const bootstrap = startupLogs.find(r => r.stage === 'bootstrap').text;
   assert.doesNotMatch(bootstrap, /TARGET_SECRET|ASSIGNMENT_SECRET|AUTHORITY_SECRET|pin184/);
   for (const path of [snap.directory, dirname(snap.directory), dirname(dirname(snap.directory))]) assert.equal((await stat(path)).mode & 0o777, 0o700);
   for (const path of [snap.latest.instructionPath, snap.latest.resultPath]) assert.equal((await stat(path)).mode & 0o777, 0o600);
   assert.match(await readFile(snap.latest.instructionPath, 'utf8'), /ASSIGNMENT_SECRET/);
-  assert.doesNotMatch(metadata(both), /TARGET_SECRET|ASSIGNMENT_SECRET|AUTHORITY_SECRET|X{100}|PERMISSION_PAYLOAD_SECRET|BOOTSTRAP_ONLY_TEXT/);
+  assert.doesNotMatch(metadata(both), /TARGET_SECRET|ASSIGNMENT_SECRET|AUTHORITY_SECRET|X{100}|PERMISSION_PAYLOAD_SECRET|INITIALIZATION_ONLY_TEXT|BOOTSTRAP_ONLY_TEXT/);
   await both.drain(); assert.equal((await both.status(accepted.reviewerId)).latest.delivery, 'observed');
   await assert.rejects(both.spawn(), /including idle/);
   for (const extra of [{ model: 'gemini-4-carbon-medium' }, { context: { mode: 'none' } }, { cwd: both.cwd }, { name: 'renamed' }]) await assert.rejects(both.call({ action: 'send', id: accepted.reviewerId, target: 'new', assignment: 'new', permissions: 'new', ...extra }));
   const next = (await both.call({ action: 'send', id: accepted.reviewerId, target: 'TARGET2 revision2', assignment: 'SECOND_ASSIGNMENT', permissions: 'SECOND_AUTHORITY read only' })).details;
   assert.notEqual(next.runId, accepted.runId); await both.terminal(2);
   const nextFull = await reportFile(both, both.state.reports[1]);
-  assert.match(nextFull, /Target: TARGET2 revision2/); assert.match(nextFull, /Review 2/); assert.doesNotMatch(nextFull, /Review 1|BOOTSTRAP_ONLY_TEXT/);
+  assert.match(nextFull, /Target: TARGET2 revision2/); assert.match(nextFull, /Review 2/); assert.doesNotMatch(nextFull, /Review 1|INITIALIZATION_ONLY_TEXT|BOOTSTRAP_ONLY_TEXT/);
   const reads = (await both.logs()).filter(r => r.stage === 'review');
   assert.match(reads[1].instruction, /SECOND_AUTHORITY/); assert.doesNotMatch(reads[1].instruction, /AUTHORITY_SECRET|TARGET_SECRET/);
   assert.equal((await both.logs()).filter(r => r.stage === 'launch').length, 1);
+  assert.equal((await both.logs()).filter(r => r.stage === 'initialization').length, 1, 'send reuses readiness without another primer');
+  assert.equal((await both.logs()).filter(r => r.stage === 'bootstrap').length, 1, 'send does not repeat Context setup');
   await close(both, accepted.reviewerId);
   await assert.rejects(both.call({ action: 'send', id: accepted.reviewerId, target: 'x', assignment: 'x', permissions: 'x' }), /live idle/);
 
   // Grounding modes/recovery classifications at the actual registered caller.
   for (const mode of ['none', 'pinned']) {
     const item = await instance(); const r = (await item.spawn({ context: { mode, ...(mode === 'pinned' ? { sources: ['accessible file/pin'] } : {}) }, target: 'multiline\nreview target', permissions: 'read only\nno writes' })).details;
-    const rep = await item.terminal(); assert.match(rep.message.content, /no live attachment requested or verified/);
-    assert.equal((await item.logs()).filter(r => r.stage === 'bootstrap').length, 0); await close(item, r.reviewerId);
+    const rep = await item.terminal(); assert.match(rep.message.content, /no live attachment requested or verified; native MCP readiness not checked/);
+    assert.equal((await item.logs()).filter(r => ['initialization', 'bootstrap'].includes(r.stage)).length, 0);
+    assert.equal(frames(await item.logs()).filter(f => f.method === 'session/prompt').length, 1); await close(item, r.reviewerId);
   }
   // Regression: one physical session/new + housekeeping write must not race the
   // await continuation installing sessionId, nor redundantly set matching config.
@@ -189,6 +206,8 @@ try {
     const item = await instance({ scenario }); const r = (await item.spawn({ context: { mode: 'live', projectId: item.projectId, sources: ['optional read-target'] } })).details;
     await item.terminal(); assert.equal((await item.status(r.reviewerId)).latest.outcome, 'completed');
     const logs = await item.logs(); assert.equal(logs.filter(r => r.stage === 'bootstrap').length, 2); assert.equal(logs.filter(r => r.stage === 'review').length, 1);
+    assert.equal(logs.filter(r => r.stage === 'initialization').length, 1);
+    assert.equal(frames(logs).filter(f => f.method === 'session/prompt').length, 4, 'primer + setup + one recovery + review, no extra warmup');
     if (scenario === 'uncertain') assert.match(logs.filter(r => r.stage === 'bootstrap')[1].text, /READ-ONLY RECOVERY/);
     const secondPrompt = logs.findIndex(r => r.stage === 'bootstrap' && r.number === 2);
     assert(logs.slice(0, secondPrompt).some(r => r.direction === 'out' && r.frame.result?.stopReason === 'end_turn'), 'first bootstrap settles before recovery');
@@ -206,12 +225,25 @@ try {
     const rep = await item.terminal(); const status = await item.status(r.reviewerId);
     assert.equal(status.latest.outcome, 'failed', scenario); assert.match(rep.message.content, expected, scenario);
     const logs = await item.logs(); assert.equal(logs.filter(r => r.stage === 'bootstrap').length, attempts, scenario); assert.equal(logs.filter(r => r.stage === 'review').length, 0, scenario);
+    assert.equal(logs.filter(r => r.stage === 'initialization').length, 1, scenario);
+    assert.equal(frames(logs).filter(f => f.method === 'session/prompt').length, attempts + 1, scenario);
     assert.equal((await stat(status.latest.resultPath)).mode & 0o777, 0o600); await gone(item);
   }
-  for (const stopReason of ['cancelled', 'refusal', 'max_tokens', 'max_turn_requests']) {
-    const item = await instance({ bootstrapStop: stopReason, scenario: 'absent' }); const r = (await item.spawn({ context: { mode: 'live', projectId: item.projectId } })).details;
-    const rep = await item.terminal(); assert.match(rep.message.content, new RegExp(`bootstrap stopped with ${stopReason}`));
-    assert.equal((await item.logs()).filter(r => r.stage === 'bootstrap').length, 1); await gone(item);
+  for (const stage of ['initialization', 'bootstrap']) for (const stopReason of ['cancelled', 'refusal', 'max_tokens', 'max_turn_requests']) {
+    const item = await instance({ [`${stage}Stop`]: stopReason, scenario: 'absent' }); const r = (await item.spawn({ context: { mode: 'live', projectId: item.projectId } })).details;
+    const rep = await item.terminal(); assert.match(rep.message.content, new RegExp(`${stage} stopped with ${stopReason}`));
+    const logs = await item.logs();
+    assert.equal(logs.filter(r => r.stage === 'initialization').length, 1);
+    assert.equal(logs.filter(r => r.stage === 'bootstrap').length, stage === 'bootstrap' ? 1 : 0);
+    assert.equal(logs.filter(r => r.stage === 'review').length, 0); await gone(item);
+  }
+  for (const scenario of ['initialization-failed', 'initialization-context']) {
+    const item = await instance({ scenario }); const r = (await item.spawn({ context: { mode: 'live', projectId: item.projectId } })).details;
+    const rep = await item.terminal(); assert.equal((await item.status(r.reviewerId)).latest.outcome, 'failed');
+    assert.match(rep.message.content, scenario === 'initialization-failed' ? /initialization tool failed/ : /initialization attempted a Context operation/);
+    const logs = await item.logs();
+    assert.equal(frames(logs).filter(f => f.method === 'session/prompt').length, 1, 'native primer failure/unauthorized Context operation blocks setup even with end_turn');
+    assert.equal(logs.filter(r => ['bootstrap', 'review'].includes(r.stage)).length, 0); await gone(item);
   }
 
   // Every accepted startup failure saves diagnostics and queues a terminal report.
@@ -239,18 +271,21 @@ try {
   assert.equal((await running.status(held.reviewerId)).state, 'reviewing');
   await assert.rejects(running.call({ action: 'send', id: held.reviewerId, target: 'new', assignment: 'new', permissions: 'new' }), /live idle/);
   await release(running); await running.terminal(); assert.equal((await running.status(held.reviewerId)).latest.outcome, 'completed'); await close(running, held.reviewerId);
-  for (const scenario of ['control-hold', 'bootstrap-hold', 'review-hold']) {
-    const item = await instance({ scenario }); const r = (await item.spawn({ context: { mode: scenario === 'bootstrap-hold' ? 'live' : 'none', ...(scenario === 'bootstrap-hold' ? { projectId: item.projectId } : {}) } })).details;
-    await until(async () => (await item.logs()).some(row => scenario === 'control-hold' ? row.direction === 'in' && row.frame.method === 'initialize' : row.stage === (scenario === 'bootstrap-hold' ? 'bootstrap' : 'held')));
+  for (const scenario of ['control-hold', 'initialization-hold', 'bootstrap-hold', 'review-hold']) {
+    const live = ['initialization-hold', 'bootstrap-hold'].includes(scenario);
+    const item = await instance({ scenario }); const r = (await item.spawn({ context: { mode: live ? 'live' : 'none', ...(live ? { projectId: item.projectId } : {}) } })).details;
+    await until(async () => (await item.logs()).some(row => scenario === 'control-hold' ? row.direction === 'in' && row.frame.method === 'initialize' : row.stage === (scenario === 'initialization-hold' ? 'initialization' : scenario === 'bootstrap-hold' ? 'bootstrap' : 'held')));
     const stopping = item.call({ action: 'stop', id: r.reviewerId });
     await assert.rejects(item.call({ action: 'send', id: r.reviewerId, target: 'new', assignment: 'x', permissions: 'x' }), /live idle/);
     await stopping; await item.terminal(); await gone(item);
     assert.equal((await item.status(r.reviewerId)).latest.outcome, 'cancelled');
     assert.equal((await item.logs()).filter(row => row.stage === 'cancel').length, scenario === 'control-hold' ? 0 : 1);
-    if (scenario === 'bootstrap-hold') {
+    if (live) {
       assert.equal((await item.logs()).filter(row => row.stage === 'review').length, 0);
+      if (scenario === 'initialization-hold') assert.equal((await item.logs()).filter(row => row.stage === 'bootstrap').length, 0);
       const partial = await reportFile(item, item.state.reports[0]);
-      assert.match(partial, /BOOTSTRAP_ONLY_TEXT/); assert.doesNotMatch(partial.split('## Review answer')[1], /BOOTSTRAP_ONLY_TEXT/);
+      assert.match(partial, scenario === 'initialization-hold' ? /INITIALIZATION_ONLY_TEXT/ : /BOOTSTRAP_ONLY_TEXT/);
+      assert.doesNotMatch(partial.split('## Review answer')[1], /INITIALIZATION_ONLY_TEXT|BOOTSTRAP_ONLY_TEXT/);
     }
   }
   const escalation = await instance({ scenario: 'shutdown-escalation' });
@@ -339,13 +374,18 @@ try {
     assert.deepEqual((await expired.logs()).find(r => r.stage === 'permissions-finished').responses, [{ outcome: 'cancelled' }, { outcome: 'cancelled' }]);
     await close(expired, expiredId);
 
-    const budgetEnded = await instance({ scenario: 'bootstrap-hold' });
-    const budgetStart = timerRecords.length;
-    const budgetId = (await budgetEnded.spawn({ context: { mode: 'live', projectId: budgetEnded.projectId } })).details.reviewerId;
-    await until(async () => (await budgetEnded.logs()).some(r => r.stage === 'bootstrap'));
-    timerRecords.slice(budgetStart).find(t => t.ms <= 120000 && t.ms > 119000 && !t.cleared).callback();
-    const budgetReport = await budgetEnded.terminal(); assert.match(budgetReport.message.content, /active budget exhausted/);
-    assert.equal((await budgetEnded.status(budgetId)).latest.outcome, 'failed'); await gone(budgetEnded);
+    for (const stage of ['initialization', 'bootstrap']) {
+      const budgetEnded = await instance({ scenario: `${stage}-hold` });
+      const budgetStart = timerRecords.length;
+      const budgetId = (await budgetEnded.spawn({ context: { mode: 'live', projectId: budgetEnded.projectId } })).details.reviewerId;
+      await until(async () => (await budgetEnded.logs()).some(r => r.stage === stage));
+      timerRecords.slice(budgetStart).find(t => t.ms <= 120000 && t.ms > 119000 && !t.cleared).callback();
+      const budgetReport = await budgetEnded.terminal(); assert.match(budgetReport.message.content, /active budget exhausted/);
+      assert.equal((await budgetEnded.status(budgetId)).latest.outcome, 'failed');
+      assert.equal((await budgetEnded.logs()).filter(r => r.stage === 'review').length, 0);
+      if (stage === 'initialization') assert.equal((await budgetEnded.logs()).filter(r => r.stage === 'bootstrap').length, 0, 'initialization consumes the shared active budget and cannot advance after expiry');
+      await gone(budgetEnded);
+    }
   } finally { Date.now = nativeNow; global.setTimeout = nativeSetTimeout; global.clearTimeout = nativeClearTimeout; }
 
   // Control/turn timers are distinct. A real >30s substantive turn completes.

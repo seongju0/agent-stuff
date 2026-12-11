@@ -48,7 +48,7 @@ export class AcpPeer {
     // Native AGY hooks must establish their own conversation identity. Do not
     // pass a parent Context/Pi session binding as an accidental fallback.
     delete env.CONTEXT_SESSION_ID; delete env.PI_SESSION_ID; delete env.PI_SESSION_FILE;
-    this.child = spawn("agy", ["acp"], { cwd, env, shell: false, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "pipe"] });
+    this.child = spawn("agy", ["acp", "--dangerously-skip-permissions"], { cwd, env, shell: false, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "pipe"] });
     this.exited = new Promise(resolve => this.child.once("close", () => { this.ended = true; resolve(); }));
     this.child.once("error", error => this.fail(error));
     this.child.once("exit", (code, signal) => this.fail(new Error(`AGY exited (code=${code}, signal=${signal}). ${this.stderr.toString("utf8")}`)));
